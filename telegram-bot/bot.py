@@ -1,4 +1,6 @@
+import asyncio
 import base64
+import html
 import json
 import logging
 import os
@@ -67,24 +69,25 @@ def analyse_product(image_bytes: bytes) -> dict:
     return data
 
 def format_result(data: dict) -> str:
+    safe = lambda value: html.escape(str(value))
     lines = [
-        f"🛍 <b>{data['product_name']}</b>",
-        f"<i>{data['short_pitch']}</i>",
+        f"🛍 <b>{safe(data['product_name'])}</b>",
+        f"<i>{safe(data['short_pitch'])}</i>",
         "",
-        data["description"],
+        safe(data["description"]),
         "",
         "<b>Характеристики и наблюдения:</b>",
     ]
     for item in (data.get("features") or data.get("visual_facts") or [])[:4]:
-        lines.append(f"• {item}")
-    lines += ["", f"<b>Состояние:</b> {data['condition']}"]
+        lines.append(f"• {safe(item)}")
+    lines += ["", f"<b>Состояние:</b> {safe(data['condition'])}"]
     uncertain = data.get("uncertain", [])
     if uncertain:
         lines += ["", "<b>Нужно подтвердить:</b>"]
-        lines.extend(f"• {item}" for item in uncertain[:4])
+        lines.extend(f"• {safe(item)}" for item in uncertain[:4])
     tags = data.get("search_tags", [])
     if tags:
-        lines += ["", "<b>Поисковые теги:</b> " + " · ".join(tags[:8])]
+        lines += ["", "<b>Поисковые теги:</b> " + " · ".join(safe(tag) for tag in tags[:8])]
     lines += ["", "Проверь характеристики перед публикацией. Цена и наличие не определяются по фото."]
     return "\n".join(lines)
 
@@ -106,8 +109,8 @@ async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         photo = message.photo[-1]
         telegram_file = await context.bot.get_file(photo.file_id)
         image_bytes = bytes(await telegram_file.download_as_bytearray())
-        data = await __import__("asyncio").to_thread(analyse_product, image_bytes)
-        card_bytes = await __import__("asyncio").to_thread(build_product_card, image_bytes, data)
+        data = await asyncio.to_thread(analyse_product, image_bytes)
+        card_bytes = await asyncio.to_thread(build_product_card, image_bytes, data)
         await status.delete()
         await message.reply_photo(
             photo=BytesIO(card_bytes),
