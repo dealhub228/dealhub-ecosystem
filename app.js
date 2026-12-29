@@ -1,4 +1,6 @@
 let products=[
+{id:"MYS-00001",name:"Mystery Box — Home & Living",desc:"Демонстрационная категория: состав и стоимость уточняются",category:"mystery",condition:"new",kind:"mystery",symbol:"?",price:"Цена по запросу",tag:"Mystery Box"},
+{id:"MYS-00002",name:"Mystery Box — Electronics",desc:"Демонстрационная категория: состав и стоимость уточняются",category:"mystery",condition:"new",kind:"mystery",symbol:"?",price:"Цена по запросу",tag:"Mystery Box"},
 {id:"PAL-00001",name:"Микс-палета электроники",desc:"Гаджеты, аксессуары и бытовая техника",category:"pallets",condition:"b",kind:"pallet",symbol:"▤",price:"Цена по запросу",tag:"Микс-лот"},
 {id:"MIX-00001",name:"Палета Home & Living",desc:"Товары для дома, кухни и интерьера",category:"pallets",condition:"a",kind:"pallet",symbol:"▥",price:"Цена по запросу",tag:"Опт"},
 {id:"MIX-00002",name:"Палета Tools & DIY",desc:"Инструменты и оборудование",category:"pallets",condition:"b",kind:"pallet",symbol:"⚒",price:"Цена по запросу",tag:"Микс-лот"},
