@@ -60,4 +60,4 @@ app.post("/api/admin/inventory/transfer",auth,role(...roles),wrap(async(q,s)=>{c
 app.get("/api/admin/orders",auth,role(...roles,"SALES","FINANCE"),wrap(async(q,s)=>s.json({items:await prisma.order.findMany({include:{customer:{select:{id:true,name:true,email:true,phone:true,company:true,ico:true}},lines:true},orderBy:{createdAt:"desc"},take:100})})));
 app.get("/api/admin/customers",auth,role(...roles,"SALES"),wrap(async(q,s)=>s.json({items:await prisma.customer.findMany({select:{id:true,name:true,email:true,phone:true,company:true,ico:true,createdAt:true},orderBy:{createdAt:"desc"},take:200})})));
 app.use((e,q,s,n)=>{console.error(e);if(s.headersSent)return n(e);if(e.code==="P2002")return fail(s,409,"Такая запись уже существует");if(e.code==="P2025")return fail(s,404,"Запись не найдена");s.status(e.status||500).json({error:e.status?e.message:"Внутренняя ошибка сервера"})});
-const port=Number(process.env.PORT||3000);app.listen(port,()=>console.log("DealHub CZ API listening on "+port));
+require("./telegram")(app,prisma);\nconst port=Number(process.env.PORT||3000);app.listen(port,()=>console.log("DealHub CZ API listening on "+port));
