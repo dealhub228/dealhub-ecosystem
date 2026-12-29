@@ -1,1 +1,30 @@
-services:\n  - type: web\n    name: dealhub-cz\n    runtime: node\n    plan: starter\n    buildCommand: npm install && npx prisma generate && npx prisma migrate deploy\n    startCommand: npm start\n    healthCheckPath: /api/health\n    envVars:\n      - key: NODE_ENV\n        value: production\n      - key: DATABASE_URL\n        fromDatabase:\n          name: dealhub-cz-db\n          property: connectionString\n      - key: SESSION_SECRET\n        generateValue: true\n      - key: ADMIN_EMAIL\n        sync: false\n      - key: ADMIN_PASSWORD\n        sync: false\n      - key: ADMIN_NAME\n        value: DealHub Owner\n      - key: PGSSLMODE\n        value: require\ndatabases:\n  - name: dealhub-cz-db\n    plan: basic-256mb\n    databaseName: dealhubcz\n    user: dealhubcz\n
+services:
+  - type: web
+    name: dealhub-cz
+    runtime: node
+    plan: starter
+    buildCommand: npm install && npx prisma generate && npx prisma migrate deploy
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: dealhub-cz-db
+          property: connectionString
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: ADMIN_NAME
+        value: DealHub Owner
+      - key: PGSSLMODE
+        value: require
+databases:
+  - name: dealhub-cz-db
+    plan: basic-256mb
+    databaseName: dealhubcz
+    user: dealhubcz
