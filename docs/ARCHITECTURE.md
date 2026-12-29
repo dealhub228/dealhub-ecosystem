@@ -6,7 +6,7 @@ Replace the previous corporate landing page with one Czech-first commerce platfo
 
 ## Application boundaries
 
-1. **Storefront** — public catalogue, search, category filters, product pages, basket, customer account and checkout.
+1. **Storefront** — public catalogue, search, category filters, basket and quote-request capture. Checkout and customer accounts are later phases.
 2. **Admin** — catalogues, pallet intake, product records, warehouse operations, orders, customers, pricing, language content, finance reports and audit log.
 3. **B2B portal** — business verification, customer-specific price lists, bulk enquiries and wholesale orders.
 4. **Operations API** — validated server-side commands shared by storefront, admin and B2B.
@@ -59,11 +59,11 @@ Launch languages: Czech (default), Russian and English. Store translated content
 2. Add backend project, PostgreSQL schema, migrations, authentication and role checks.
 3. Build product/pallet CRUD and media management.
 4. Implement warehouse ledger, receiving, transfer and pallet breakdown workflows.
-5. Add basket, checkout, order lifecycle and customer accounts.
+5. Add paid checkout, order lifecycle, customer accounts and stock reservations after quote-request flow is validated.
 6. Add B2B profiles, price lists and bulk order workflow.
 7. Add finance reports, export, audit views and operational dashboards.
 8. Test security, backup/restore, tax, shipping, returns and production monitoring before accepting payments.
 
 ## Release boundary
 
-The current static storefront is a visual and interaction prototype only. It must not accept real payments or imply verified stock, live pricing, real delivery availability or an active customer account until the corresponding backend workflows are implemented and tested.
+The new Node.js storefront can read published products and store quote requests as draft orders once deployed with PostgreSQL. Quote requests do not reserve stock or confirm price, delivery or availability. The current public Render site is still the old static service until the new service is deployed and verified. Do not accept payments until checkout, tax, shipping, returns, privacy, backups and security workflows are implemented and tested.
