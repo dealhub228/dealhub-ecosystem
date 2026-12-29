@@ -40,3 +40,5 @@
  .category-menu-grid button{padding:9px}.category-menu-grid button b{font-size:10px}
  .account-shell{padding:19px}
 }
+
+.account-form[hidden],#accountAuthView[hidden],#accountPanel[hidden]{display:none!important}
