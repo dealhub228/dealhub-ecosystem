@@ -19,6 +19,33 @@ app.get("/api/health",wrap(async(q,s)=>{await prisma.$queryRawUnsafe("SELECT 1")
 app.get("/api/catalog/products",wrap(async(q,s)=>{const term=String(q.query.q||"").trim().slice(0,100),category=String(q.query.category||"").trim().slice(0,80),type=String(q.query.type||"").trim();const validType=["PALLET","MIXED_PALLET","RETAIL_SKU","WHOLESALE_LOT"].includes(type)?type:undefined;const items=await prisma.product.findMany({where:{active:true,...(validType?{type:validType}:{}),...(category?{category:{equals:category,mode:"insensitive"}}:{}),...(term?{OR:[{code:{contains:term,mode:"insensitive"}},{title:{contains:term,mode:"insensitive"}},{brand:{contains:term,mode:"insensitive"}},{category:{contains:term,mode:"insensitive"}}]}:{})},include:{balances:{select:{quantity:true}}},orderBy:{createdAt:"desc"},take:100});s.json({items:items.map(p=>({id:p.id,code:p.code,type:p.type,title:p.title,description:p.description,category:p.category,brand:p.brand,condition:p.condition,priceMinor:p.priceMinor,currency:p.currency,availableQty:p.balances.reduce((n,b)=>n+b.quantity,0)}))})}));
 const inquiryLimiter=rateLimit({windowMs:3600000,limit:10,standardHeaders:true,legacyHeaders:false});
 app.post("/api/inquiries",inquiryLimiter,wrap(async(q,s)=>{const v=z.object({name:z.string().trim().min(2).max(120),email:z.string().email().max(190),phone:z.string().max(40).optional().default(""),company:z.string().max(160).optional().default(""),items:z.array(z.object({productId:z.string().uuid(),quantity:qty})).min(1).max(50)}).safeParse(q.body);if(!v.success)return fail(s,400,"Проверьте контактные данные и состав запроса");const d=v.data,ids=[...new Set(d.items.map(x=>x.productId))],products=await prisma.product.findMany({where:{id:{in:ids},active:true}});if(products.length!==ids.length)return fail(s,400,"Одна или несколько позиций больше недоступны");const byId=new Map(products.map(p=>[p.id,p])),lines=d.items.map(x=>({productId:x.productId,quantity:x.quantity,unitPriceMinor:byId.get(x.productId).priceMinor}));const totalMinor=lines.reduce((sum,x)=>sum+x.quantity*x.unitPriceMinor,0);if(!Number.isSafeInteger(totalMinor))return fail(s,400,"Слишком большая сумма запроса");const number="DH-"+new Date().toISOString().slice(0,10).replace(/-/g,"")+"-"+crypto.randomBytes(3).toString("hex").toUpperCase();const order=await prisma.$transaction(async tx=>{const customer=d.email?await tx.customer.upsert({where:{email:d.email.toLowerCase()},update:{name:d.name,phone:d.phone||null,company:d.company||null},create:{name:d.name,email:d.email.toLowerCase(),phone:d.phone||null,company:d.company||null}}):await tx.customer.create({data:{name:d.name,phone:d.phone||null,company:d.company||null}});return tx.order.create({data:{number,customerId:customer.id,status:"DRAFT",currency:"CZK",totalMinor,lines:{create:lines}},include:{lines:true}})});s.status(201).json({ok:true,number:order.number,status:order.status,message:"Запрос принят. Мы свяжемся с вами для подтверждения наличия и условий."})}));
+
+const customerLimiter=rateLimit({windowMs:900000,limit:10,standardHeaders:true,legacyHeaders:false});
+const customerAuth=(q,s,n)=>q.session.customer?n():fail(s,401,"Войдите в личный кабинет");
+const customerView=c=>({id:c.id,email:c.email,name:c.name,phone:c.phone,company:c.company,createdAt:c.createdAt});
+function establishCustomerSession(q,s,c){q.session.regenerate(e=>{if(e)return fail(s,500,"Не удалось создать сессию");q.session.customer=customerView(c);q.session.save(e2=>e2?fail(s,500,"Не удалось сохранить сессию"):s.json({customer:q.session.customer}))})}
+app.post("/api/customer/register",customerLimiter,wrap(async(q,s)=>{
+ const v=z.object({name:z.string().trim().min(2).max(120),email:z.string().email().max(190),password:z.string().min(10).max(200),phone:z.string().max(40).optional().default(""),company:z.string().max(160).optional().default("")}).safeParse(q.body);
+ if(!v.success)return fail(s,400,"Укажите имя, корректный email и пароль не короче 10 символов");
+ const d=v.data,email=d.email.toLowerCase(),existing=await prisma.customer.findUnique({where:{email}});
+ if(existing?.passwordHash)return fail(s,409,"Аккаунт с таким email уже существует. Войдите.");
+ const passwordHash=await bcrypt.hash(d.password,12);
+ const customer=existing?await prisma.customer.update({where:{id:existing.id},data:{name:d.name,phone:d.phone||null,company:d.company||null,passwordHash}}):await prisma.customer.create({data:{name:d.name,email,phone:d.phone||null,company:d.company||null,passwordHash}});
+ establishCustomerSession(q,s,customer);
+}));
+app.post("/api/customer/login",customerLimiter,wrap(async(q,s)=>{
+ const v=z.object({email:z.string().email().max(190),password:z.string().min(1).max(200)}).safeParse(q.body);
+ if(!v.success)return fail(s,400,"Проверьте email и пароль");
+ const c=await prisma.customer.findUnique({where:{email:v.data.email.toLowerCase()}});
+ if(!c?.passwordHash||!(await bcrypt.compare(v.data.password,c.passwordHash)))return fail(s,401,"Неверный email или пароль");
+ establishCustomerSession(q,s,c);
+}));
+app.get("/api/customer/me",customerAuth,(q,s)=>s.json({customer:q.session.customer}));
+app.post("/api/customer/logout",customerAuth,(q,s)=>{q.session.customer=null;q.session.save(e=>e?fail(s,500,"Ошибка выхода"):s.json({ok:true}))});
+app.get("/api/customer/orders",customerAuth,wrap(async(q,s)=>{
+ const items=await prisma.order.findMany({where:{customerId:q.session.customer.id},include:{lines:{include:{product:{select:{code:true,title:true,type:true}}}}},orderBy:{createdAt:"desc"},take:50});
+ s.json({items});
+}));
 app.post("/api/auth/login",limiter,wrap(async(q,s)=>{const v=z.object({email:z.string().email().max(190),password:z.string().min(1).max(200)}).safeParse(q.body);if(!v.success)return fail(s,400,"Проверьте email и пароль");const u=await prisma.user.findUnique({where:{email:v.data.email.toLowerCase()}});if(!u||!u.active||!(await bcrypt.compare(v.data.password,u.passwordHash)))return fail(s,401,"Неверный email или пароль");q.session.regenerate(e=>{if(e)return fail(s,500,"Ошибка сессии");q.session.user={id:u.id,email:u.email,name:u.name,role:u.role};q.session.save(e2=>e2?fail(s,500,"Ошибка сессии"):s.json({user:q.session.user}))})}));
 app.post("/api/auth/logout",auth,(q,s)=>q.session.destroy(()=>{s.clearCookie("dealhub.sid");s.json({ok:true})}));
 app.get("/api/auth/me",auth,(q,s)=>s.json({user:q.session.user}));
