@@ -42,3 +42,6 @@
 }
 
 .account-form[hidden],#accountAuthView[hidden],#accountPanel[hidden]{display:none!important}
+
+/* Make the customer account entry visible on compact/mobile headers. */
+@media(max-width:900px){.header-actions #accountBtn span{display:inline!important;font-size:10px;margin-left:3px}.header-actions #accountBtn{display:inline-flex;align-items:center;padding:7px 6px;border:1px solid #405065;border-radius:6px}}
