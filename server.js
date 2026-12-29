@@ -5,6 +5,7 @@ const {PrismaClient}=require("@prisma/client"),{z}=require("zod"),crypto=require
 const app=express(),prisma=new PrismaClient(),pool=new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.PGSSLMODE==="require"?{rejectUnauthorized:false}:undefined});
 const production=process.env.NODE_ENV==="production";app.set("trust proxy",1);app.use(helmet({contentSecurityPolicy:false}));app.use(express.json({limit:"1mb"}));
 app.use(session({store:new PgSession({pool,createTableIfMissing:true,tableName:"user_sessions"}),name:"dealhub.sid",secret:process.env.SESSION_SECRET||(production?(()=>{throw Error("SESSION_SECRET required")})():"local-only-change-me"),resave:false,saveUninitialized:false,cookie:{httpOnly:true,secure:production,sameSite:"lax",maxAge:28800000}}));
+app.use((req,res,next)=>{if(["/server.js","/package.json","/package-lock.json"].includes(req.path)||req.path.startsWith("/prisma/")||req.path.startsWith("/.git/"))return res.sendStatus(404);next()});
 app.use(express.static(__dirname,{index:"index.html",dotfiles:"ignore"}));app.get("/admin",(q,s)=>s.sendFile(__dirname+"/admin.html"));
 const limiter=rateLimit({windowMs:900000,limit:8,standardHeaders:true,legacyHeaders:false}),roles=["OWNER","ADMIN","WAREHOUSE"];
 const fail=(r,n,m)=>r.status(n).json({error:m}),wrap=f=>(q,s,n)=>Promise.resolve(f(q,s,n)).catch(n);
