@@ -140,6 +140,7 @@ model Customer {
   phone     String?
   company   String?
   ico       String?
+  passwordHash String?
   createdAt DateTime @default(now())
   orders    Order[]
 }
