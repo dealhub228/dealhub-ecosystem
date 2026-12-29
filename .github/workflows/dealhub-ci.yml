@@ -8,6 +8,7 @@ on:
   push:
     branches:
       - feature/dealhub-customer-portal
+      - feature/dealhub-cz-storefront
 
 jobs:
   validate:
