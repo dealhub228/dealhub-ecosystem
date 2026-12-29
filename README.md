@@ -8,6 +8,8 @@ Responsive Czech-first marketplace for pallets, wholesale lots and individual re
 - Ten categories, product search, condition, availability and maximum-price filters, and price sorting
 - PostgreSQL-backed public catalogue of active products
 - Basket quote request form; requests are stored as draft orders and customer records (no payment is taken)
+- Customer registration and sign-in with bcrypt password hashing and server-side sessions
+- Customer profile and request/order history; guest customers can claim an existing email record by registering
 - Node.js / Express API with Prisma and PostgreSQL
 - Admin sign-in with bcrypt password hashes, rate-limited login and role checks
 - Admin dashboard: metrics, catalogue create/edit, inventory, customer and order lists
@@ -33,4 +35,4 @@ Responsive Czech-first marketplace for pallets, wholesale lots and individual re
 
 The existing Render production service is still the static site on `main`; it has not been replaced. The new free Blueprint has been planned but not yet approved or deployed. Supabase must first be created and the private `DATABASE_URL`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` values supplied in Render.
 
-Quote requests create draft records; they do not take payment or reserve inventory. Paid checkout, customer accounts, stock reservations, pallet dismantling, returns, VAT/shipping, full finance reports, backups and production security review remain future work. Do not treat free-tier storage as the only copy of business data.
+Quote requests create draft records; they do not take payment or reserve inventory. Customer accounts are enabled, but email verification and password reset are not yet implemented. Paid checkout, stock reservations, pallet dismantling, returns, VAT/shipping, full finance reports, backups and production security review remain future work. Do not treat free-tier storage as the only copy of business data.
