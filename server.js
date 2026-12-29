@@ -28,9 +28,9 @@ app.post("/api/customer/register",customerLimiter,wrap(async(q,s)=>{
  const v=z.object({name:z.string().trim().min(2).max(120),email:z.string().email().max(190),password:z.string().min(10).max(200),phone:z.string().max(40).optional().default(""),company:z.string().max(160).optional().default("")}).safeParse(q.body);
  if(!v.success)return fail(s,400,"Укажите имя, корректный email и пароль не короче 10 символов");
  const d=v.data,email=d.email.toLowerCase(),existing=await prisma.customer.findUnique({where:{email}});
- if(existing?.passwordHash)return fail(s,409,"Аккаунт с таким email уже существует. Войдите.");
+ if(existing)return fail(s,409,existing.passwordHash?"Аккаунт с таким email уже существует. Войдите.":"По этому email уже есть запрос. Для безопасного подключения старой истории потребуется подтверждение email; пока обратитесь в поддержку.");
  const passwordHash=await bcrypt.hash(d.password,12);
- const customer=existing?await prisma.customer.update({where:{id:existing.id},data:{name:d.name,phone:d.phone||null,company:d.company||null,passwordHash}}):await prisma.customer.create({data:{name:d.name,email,phone:d.phone||null,company:d.company||null,passwordHash}});
+ const customer=await prisma.customer.create({data:{name:d.name,email,phone:d.phone||null,company:d.company||null,passwordHash}});
  establishCustomerSession(q,s,customer);
 }));
 app.post("/api/customer/login",customerLimiter,wrap(async(q,s)=>{
