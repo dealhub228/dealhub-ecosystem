@@ -9,7 +9,7 @@ Responsive Czech-first marketplace for pallets, wholesale lots and individual re
 - PostgreSQL-backed public catalogue of active products
 - Basket quote request form; requests are stored as draft orders and customer records (no payment is taken)
 - Customer registration and sign-in with bcrypt password hashing and server-side sessions
-- Customer profile and request/order history; guest customers can claim an existing email record by registering
+- Customer profile and request/order history; linking older guest requests is held until email verification is available
 - Node.js / Express API with Prisma and PostgreSQL
 - Admin sign-in with bcrypt password hashes, rate-limited login and role checks
 - Admin dashboard: metrics, catalogue create/edit, inventory, customer and order lists
