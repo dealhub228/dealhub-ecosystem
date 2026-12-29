@@ -4,21 +4,23 @@ Responsive Czech-first marketplace for pallets, wholesale lots and individual re
 
 ## Current implementation
 
-- Responsive storefront in Czech, Russian and English, with Czech as the first-visit default
-- Ten product categories, search, condition, availability and maximum-price filters, and price sorting
-- PostgreSQL-backed public catalogue endpoint for active products
-- Basket-based quote request form; requests are stored as draft orders and customer records (no payment is taken)
-- Node.js / Express API with PostgreSQL via Prisma
-- Session-based admin authentication with bcrypt password hashes, rate-limited login and role checks
-- Admin dashboard: metrics, catalogue create/edit, product search, orders and customer lists
-- Two independent warehouse records: PALLET and RETAIL
-- Stock receipt and paired warehouse transfers with an append-only movement log
-- Audit events for product and stock changes
-- Render deployment Blueprint and initial PostgreSQL migration
+- Responsive storefront in Czech, Russian and English (Czech is the first-visit default)
+- Ten categories, product search, condition, availability and maximum-price filters, and price sorting
+- PostgreSQL-backed public catalogue of active products
+- Basket quote request form; requests are stored as draft orders and customer records (no payment is taken)
+- Node.js / Express API with Prisma and PostgreSQL
+- Admin sign-in with bcrypt password hashes, rate-limited login and role checks
+- Admin dashboard: metrics, catalogue create/edit, inventory, customer and order lists
+- Two independent warehouses: PALLET and RETAIL
+- Stock receipt and paired warehouse transfers with an append-only inventory movement ledger
+- Audit events for privileged product and stock changes
 
-## Development
+## Free starter deployment
 
-See [deployment and admin setup](docs/DEPLOYMENT.md) and [platform architecture](docs/ARCHITECTURE.md).
+- Render Free hosts the Node.js app. The Free service sleeps after inactivity and can take around a minute to wake.
+- Supabase Free provides PostgreSQL (500 MB included); inactive projects can pause after about seven days.
+- The Render Blueprint is configured for one Free web service and an externally supplied Supabase database URL. It provisions no paid Render database.
+- See [free deployment instructions](docs/DEPLOYMENT.md).
 
 ## Product identifiers
 
@@ -29,6 +31,6 @@ See [deployment and admin setup](docs/DEPLOYMENT.md) and [platform architecture]
 
 ## Release boundary
 
-The public catalogue and quote request flow require the new Node.js service and PostgreSQL database. The current Render website is still a static site on `main`; it has not been replaced. The new Render Blueprint is prepared but its first sync is blocked until billing information is added to the Render workspace.
+The existing Render production service is still the static site on `main`; it has not been replaced. The new free Blueprint has been planned but not yet approved or deployed. Supabase must first be created and the private `DATABASE_URL`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` values supplied in Render.
 
-Quote requests create draft records for follow-up; they are not paid orders or confirmed stock reservations. Checkout, payment processing, customer accounts, pallet dismantling, VAT/shipping/returns, full finance reports, backups and production security review remain future work. Do not accept payments or promise stock availability until those workflows are implemented and tested.
+Quote requests create draft records; they do not take payment or reserve inventory. Paid checkout, customer accounts, stock reservations, pallet dismantling, returns, VAT/shipping, full finance reports, backups and production security review remain future work. Do not treat free-tier storage as the only copy of business data.
