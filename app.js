@@ -28,9 +28,94 @@ $("#searchForm").addEventListener("submit",e=>{e.preventDefault();selectedCatego
 $("#searchInput").addEventListener("input",renderProducts);$("#conditionFilter").addEventListener("change",renderProducts);$("#sortFilter").addEventListener("change",renderProducts);$("#stockFilter").addEventListener("change",renderProducts);$("#priceMax").addEventListener("input",renderProducts);
 $("#language").addEventListener("change",e=>{language=e.target.value;localStorage.setItem("dh-language",language);applyLanguage()});
 $("#cartBtn").addEventListener("click",openCart);$("#closeCart").addEventListener("click",closeCart);$("#closeInquiry").addEventListener("click",()=>$("#inquiryDialog").close());$("#cancelInquiry").addEventListener("click",()=>$("#inquiryDialog").close());$("#overlay").addEventListener("click",closeCart);
-$("#requestCart").addEventListener("click",()=>{if(!cart.length){toast(t("empty"));return}if(catalogMode==="live"&&cart.every(x=>x.dbId)){$("#inquiryDialog").showModal();return}const body=cart.map(x=>x.id+" — "+x.name+" — "+x.qty+" pcs").join("\r\n");location.href="mailto:info@dealhub.cz?subject="+encodeURIComponent(t("emailSubject"))+"&body="+encodeURIComponent(body)});
+$("#requestCart").addEventListener("click",()=>{if(!cart.length){toast(t("empty"));return}if(catalogMode==="live"&&cart.every(x=>x.dbId)){prefillInquiry();$("#inquiryDialog").showModal();return}const body=cart.map(x=>x.id+" — "+x.name+" — "+x.qty+" pcs").join("\r\n");location.href="mailto:info@dealhub.cz?subject="+encodeURIComponent(t("emailSubject"))+"&body="+encodeURIComponent(body)});
 $("#inquiryForm").addEventListener("submit",async e=>{e.preventDefault();const f=new FormData(e.currentTarget),data={name:f.get("name"),email:f.get("email"),phone:f.get("phone"),company:f.get("company"),items:cart.map(x=>({productId:x.dbId,quantity:x.qty}))},btn=$("#inquiryForm button[type=submit]");btn.disabled=true;try{const r=await fetch("/api/inquiries",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)}),d=await r.json();if(!r.ok)throw Error(d.error||"Не удалось отправить запрос");$("#inquiryDialog").close();e.currentTarget.reset();cart=[];renderCart();toast(d.message+" №"+d.number)}catch(err){toast(err.message)}finally{btn.disabled=false}});
-$("#accountBtn").addEventListener("click",()=>toast(language==="ru"?"Личный кабинет появится на следующем этапе.":language==="cs"?"Zákaznický účet bude doplněn v další fázi.":"Customer accounts are planned for the next phase."));
-$("#mobileMenu").addEventListener("click",()=>$("#nav").classList.toggle("mobile-open"));$("#allCategories").addEventListener("click",()=>$("#categories").scrollIntoView({behavior:"smooth"}));$("#year").textContent=new Date().getFullYear();["#palletGrid","#productGrid"].forEach(sel=>$(sel).addEventListener("click",e=>{const btn=e.target.closest("[data-add]");if(btn)addToCart(btn.dataset.add)}));applyLanguage();
+$("#accountBtn").addEventListener("click",openCustomerAccount);
+$("#mobileMenu").addEventListener("click",()=>$("#nav").classList.toggle("mobile-open"));
+function closeCategoryMenu(){const menu=$("#categoryMenu");menu.hidden=true;$("#allCategories").setAttribute("aria-expanded","false")}
+$("#allCategories").addEventListener("click",()=>{const menu=$("#categoryMenu");menu.hidden=!menu.hidden;$("#allCategories").setAttribute("aria-expanded",String(!menu.hidden))});
+$("#closeCategoryMenu").addEventListener("click",closeCategoryMenu);
+$("#categoryMenu").addEventListener("click",e=>{const b=e.target.closest("[data-menu-category]");if(!b)return;selectedCategory=b.dataset.menuCategory;$("#categoryGrid").querySelectorAll(".category-card").forEach(x=>x.classList.toggle("active",x.dataset.category===selectedCategory));closeCategoryMenu();if(selectedCategory==="pallets")$("#pallets").scrollIntoView({behavior:"smooth"});else $("#products").scrollIntoView({behavior:"smooth"});renderProducts()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeCategoryMenu()});
+$("#year").textContent=new Date().getFullYear();["#palletGrid","#productGrid"].forEach(sel=>$(sel).addEventListener("click",e=>{const btn=e.target.closest("[data-add]");if(btn)addToCart(btn.dataset.add)}));applyLanguage();
 async function loadLiveCatalog(){try{const r=await fetch("/api/catalog/products",{headers:{"Accept":"application/json"}});if(!r.ok)throw Error("catalog unavailable");const d=await r.json();products=d.items.map(p=>{const raw=String(p.category||"").toLowerCase(),category=raw.includes("beauty")||raw.includes("health")?"beauty":raw.includes("sport")||raw.includes("outdoor")?"sports":raw.includes("household")?"household":raw.includes("special")||raw.includes("deal")?"deals":raw.includes("elect")?"electronics":raw.includes("home")?"home":raw.includes("tool")?"tools":raw.includes("fashion")||raw.includes("cloth")?"fashion":raw.includes("toy")||raw.includes("kid")?"toys":"all",type=p.type||"RETAIL_SKU",kind=type.includes("PALLET")?"pallet":category==="all"?"electronics":category,condition=String(p.condition||"UNTESTED").toLowerCase();return{id:p.code,dbId:p.id,name:p.title,desc:p.description||p.brand||p.category,brand:p.brand||"",priceMinor:p.priceMinor||0,category:kind==="pallet"?"pallets":category,condition,symbol:kind==="pallet"?"▤":kind==="tools"?"⚒":kind==="home"?"⌂":kind==="fashion"?"♧":kind==="toys"?"✿":"♫",price:p.priceMinor>0?new Intl.NumberFormat(language==="cs"?"cs-CZ":language==="ru"?"ru-RU":"en-IE",{style:"currency",currency:p.currency||"CZK",maximumFractionDigits:0}).format(p.priceMinor/100):"Цена по запросу",tag:type==="PALLET"?"Целая палета":type==="MIXED_PALLET"?"Микс-лот":type==="WHOLESALE_LOT"?"B2B":"Розница",availableQty:p.availableQty||0}});catalogMode="live";$("#demoNote").textContent=products.length?(language==="cs"?"Aktuální katalog DealHub CZ. Dostupnost potvrdíme při objednávce.":language==="en"?"Live DealHub CZ catalogue. Availability is confirmed when you enquire.":"Актуальный каталог DealHub CZ. Наличие подтверждаем при обработке запроса."):(language==="cs"?"Katalog je připraven. Produkty budou zveřejněny po nahrání zásob.":language==="en"?"The catalogue is ready. Products will appear when inventory is added.":"Каталог подключён. Товары появятся после добавления реальных позиций.");renderProducts()}catch(e){catalogMode="demo"}}
 loadLiveCatalog();
+
+let currentCustomer=null;
+async function customerRequest(path,options={}){
+ const response=await fetch(path,{credentials:"same-origin",headers:{"Content-Type":"application/json",...(options.headers||{})},...options});
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok)throw Error(data.error||"Не удалось выполнить запрос");
+ return data;
+}
+function setAccountView(view){
+ $("#accountAuthView").hidden=view==="panel";
+ $("#accountPanel").hidden=view!=="panel";
+ $$("[data-account-view]").forEach(b=>b.classList.toggle("active",b.dataset.accountView===view));
+ $("#accountLoginForm").hidden=view!=="login";
+ $("#accountRegisterForm").hidden=view!=="register";
+}
+function updateAccountButton(){
+ const label=$("#accountBtn span");
+ if(label)label.textContent=currentCustomer?(currentCustomer.name.split(" ")[0]||currentCustomer.name):t("account");
+ $("#accountBtn").setAttribute("aria-label",currentCustomer?("Account: "+currentCustomer.name):"Account");
+}
+function prefillInquiry(){
+ if(!currentCustomer)return;
+ const f=$("#inquiryForm");
+ for(const [key,value] of Object.entries({name:currentCustomer.name,email:currentCustomer.email,phone:currentCustomer.phone||"",company:currentCustomer.company||""})){
+  if(f.elements[key]&&!f.elements[key].value)f.elements[key].value=value;
+ }
+}
+async function loadCustomerOrders(){
+ const host=$("#accountOrders");host.innerHTML="<p>Загрузка запросов...</p>";
+ try{
+  const data=await customerRequest("/api/customer/orders");
+  if(!data.items.length){host.innerHTML='<p class="account-privacy">Пока нет запросов. Добавьте товары в корзину и отправьте запрос — он появится здесь.</p>';return}
+  host.innerHTML=data.items.map(o=>{
+   const date=new Date(o.createdAt).toLocaleDateString(language==="cs"?"cs-CZ":language==="en"?"en-GB":"ru-RU");
+   const lines=o.lines.map(line=>esc(line.product.title)+" × "+line.quantity).join(", ");
+   const amount=new Intl.NumberFormat(language==="cs"?"cs-CZ":language==="en"?"en-GB":"ru-RU",{style:"currency",currency:o.currency||"CZK",maximumFractionDigits:0}).format((o.totalMinor||0)/100);
+   return '<article class="account-order"><div class="account-order-top"><span>'+esc(o.number)+'</span><span>'+esc(o.status)+'</span></div><small>'+date+' · '+amount+'</small><div class="account-order-lines">'+lines+'</div></article>';
+  }).join("");
+ }catch(e){host.textContent=e.message}
+}
+function showCustomerPanel(){
+ setAccountView("panel");
+ $("#accountCustomerName").textContent=currentCustomer.name;
+ $("#accountCustomerEmail").textContent=currentCustomer.email;
+ updateAccountButton();
+ loadCustomerOrders();
+}
+function openCustomerAccount(){
+ if(currentCustomer)showCustomerPanel();
+ else setAccountView("login");
+ $("#accountLoginError").textContent="";
+ $("#accountRegisterError").textContent="";
+ $("#accountDialog").showModal();
+}
+async function loadCustomerSession(){
+ try{const data=await customerRequest("/api/customer/me");currentCustomer=data.customer;updateAccountButton()}
+ catch(e){currentCustomer=null;updateAccountButton()}
+}
+$$("[data-account-view]").forEach(b=>b.addEventListener("click",()=>setAccountView(b.dataset.accountView)));
+$("#closeAccount").addEventListener("click",()=>$("#accountDialog").close());
+$("#accountLoginForm").addEventListener("submit",async e=>{
+ e.preventDefault();const form=e.currentTarget,button=form.querySelector('button[type="submit"]'),data=Object.fromEntries(new FormData(form).entries());
+ $("#accountLoginError").textContent="";button.disabled=true;
+ try{const result=await customerRequest("/api/customer/login",{method:"POST",body:JSON.stringify(data)});currentCustomer=result.customer;showCustomerPanel()}
+ catch(error){$("#accountLoginError").textContent=error.message}
+ finally{button.disabled=false}
+});
+$("#accountRegisterForm").addEventListener("submit",async e=>{
+ e.preventDefault();const form=e.currentTarget,button=form.querySelector('button[type="submit"]'),data=Object.fromEntries(new FormData(form).entries());
+ $("#accountRegisterError").textContent="";button.disabled=true;
+ try{const result=await customerRequest("/api/customer/register",{method:"POST",body:JSON.stringify(data)});currentCustomer=result.customer;showCustomerPanel();form.reset()}
+ catch(error){$("#accountRegisterError").textContent=error.message}
+ finally{button.disabled=false}
+});
+$("#customerLogout").addEventListener("click",async()=>{
+ try{await customerRequest("/api/customer/logout",{method:"POST"});currentCustomer=null;updateAccountButton();setAccountView("login");$("#accountDialog").close();toast("Вы вышли из аккаунта")}
+ catch(error){toast(error.message)}
+});
+loadCustomerSession();
