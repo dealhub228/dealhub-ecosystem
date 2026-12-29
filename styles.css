@@ -45,3 +45,54 @@
 
 /* Make the customer account entry visible on compact/mobile headers. */
 @media(max-width:900px){.header-actions #accountBtn span{display:inline!important;font-size:10px;margin-left:3px}.header-actions #accountBtn{display:inline-flex;align-items:center;padding:7px 6px;border:1px solid #405065;border-radius:6px}}
+
+
+/* DealHub UX optimization: responsive catalog, filters and touch targets */
+:focus-visible{outline:3px solid var(--orange);outline-offset:3px}
+html{scroll-padding-top:96px}
+body{overflow-x:hidden}
+button,select{touch-action:manipulation}
+#categories,#pallets,#products,#wholesale,#deals{scroll-margin-top:18px}
+.product-grid{align-items:stretch}
+.product-card{height:100%;display:flex;flex-direction:column;min-width:0}
+.product-info{display:flex;flex:1;flex-direction:column;min-width:0}
+.product-info h3{overflow-wrap:anywhere}
+.product-meta{margin-top:auto;min-height:62px;gap:10px}
+.product-add{flex:0 0 42px;width:42px;height:42px;min-height:42px}
+.product-image.beauty-image{background:linear-gradient(135deg,#f3e5ed,#d9bdd0)}
+.product-image.sports-image{background:linear-gradient(135deg,#e1eee8,#abcabb)}
+.product-image.household-image{background:linear-gradient(135deg,#e5ece8,#b8c9c0)}
+.product-image.deals-image{background:linear-gradient(135deg,#fff0cf,#f2c77c)}
+.filter-wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;max-width:620px}
+.filter-wrap select,.filter-wrap input,.filter-wrap button{min-height:42px;border:1px solid #dce1e6;border-radius:8px;background:#fff;color:#4e5967;padding:9px 11px;font:inherit;font-size:12px}
+.filter-wrap input{width:170px;min-width:140px}
+.filter-wrap .filter-clear{white-space:nowrap;cursor:pointer;font-weight:700;color:#9a5200;background:#fff8ef;border-color:#f3d4ad}
+.filter-wrap .filter-clear:hover{background:#ffefd9;border-color:var(--orange)}
+.category-menu-grid button{min-height:44px}
+.mobile-menu{min-width:42px;min-height:42px}
+.icon-btn{min-height:40px}
+@media(max-width:900px){
+ .filter-wrap{max-width:none}
+}
+@media(max-width:620px){
+ #products .section-heading{display:flex;flex-direction:column;align-items:stretch;gap:15px}
+ #products .section-heading>div:first-child{width:100%}
+ #products .filter-wrap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;max-width:none;gap:8px}
+ #products .filter-wrap>*{width:100%;max-width:none;min-width:0}
+ #products .filter-wrap .filter-clear{grid-column:1/-1}
+ #products .product-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ #products .product-image{height:clamp(120px,34vw,165px)}
+ #pallets .product-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .product-info{padding:10px}
+ .product-info h3{font-size:11px;min-height:3em}
+ .product-desc{overflow-wrap:anywhere}
+ .product-meta{align-items:center;gap:6px;min-height:58px}
+ .product-add{flex-basis:40px;width:40px;height:40px;min-height:40px}
+ .price-value{font-size:clamp(13px,3.8vw,16px)}
+ .filter-wrap select,.filter-wrap input,.filter-wrap button{font-size:12px;padding:10px}
+ .category-menu-grid button{min-height:44px}
+}
+@media(max-width:360px){
+ #products .product-grid,#pallets .product-grid{grid-template-columns:1fr}
+ .product-image{height:170px}
+}
