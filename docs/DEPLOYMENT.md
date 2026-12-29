@@ -2,28 +2,30 @@
 
 ## Scope and caution
 
-The storefront prototype and the new Node.js API are separate from the existing static Render site. Review the Render Blueprint and current plan prices before syncing it: the blueprint provisions a web service and a PostgreSQL database and may create billable resources. Do not remove the existing live service until the new one has passed review.
+The existing Render service `dealhub-ecosystem` is a static site on branch `main`. Keep it live until the replacement Node.js service has passed its health and functional checks. The new Blueprint creates a separate web service and PostgreSQL database; review current Render pricing before approving it.
 
 ## Required environment
 
-- `DATABASE_URL`: Render PostgreSQL internal connection string (or local PostgreSQL URL).
-- `SESSION_SECRET`: long random secret, at least 32 characters. Render can generate this.
+- `DATABASE_URL`: Render PostgreSQL internal connection string.
+- `SESSION_SECRET`: long random secret; Render generates it from the Blueprint.
 - `ADMIN_EMAIL`: initial owner email.
 - `ADMIN_PASSWORD`: unique password of at least 14 characters. Set as a secret; never commit it.
 - `ADMIN_NAME`: displayed owner name.
 - `NODE_ENV=production`
-- `PGSSLMODE=require` when the database provider requires TLS.
+- `PGSSLMODE=require` as configured in the current Blueprint.
 
 ## First deployment
 
-1. Review `render.yaml` and the current costs / resource plans in Render.
-2. Sync the Blueprint only after approving the resources it will create.
-3. Set `ADMIN_EMAIL`, `ADMIN_PASSWORD` and `ADMIN_NAME` in the new web service's environment.
-4. The build runs `prisma generate` and `prisma migrate deploy`.
-5. In the Render service Shell, run `npm run db:seed` once to create the owner and the two warehouse records.
-6. Open `/api/health`; expect `{"ok":true,"database":"connected"}`.
-7. Open `/admin` and sign in with the owner credentials.
-8. Test product creation, stock receipt and a transfer between the pallet and retail warehouses before loading real stock.
+1. Add billing information to the Render workspace if Render requires it to provision the selected web-service and PostgreSQL plans.
+2. Review the Blueprint plan and current resource prices. It is configured with auto-sync disabled and does not apply changes until explicitly approved.
+3. Approve only after checking the exact resources and costs.
+4. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` as private environment values.
+5. The build runs `prisma generate` and `prisma migrate deploy`.
+6. In the Render service Shell, run `npm run db:seed` once to create the owner and the PALLET / RETAIL warehouse records.
+7. Open `/api/health`; expect `{"ok":true,"service":"DealHub CZ API","database":"connected"}`.
+8. Open `/admin` and sign in with the owner credentials.
+9. Create a test product, receive stock, transfer it between warehouses and publish it.
+10. Open the public catalogue, submit a quote request and confirm that it appears in Admin → Orders and Customers.
 
 ## Local development
 
@@ -33,9 +35,10 @@ The storefront prototype and the new Node.js API are separate from the existing 
 4. Run `npm run db:seed`.
 5. Run `npm start`; storefront is at `/`, admin at `/admin`.
 
-## Important limitations in this release
+## Release boundary
 
-- Admin login, product create/edit, initial catalog listing, stock receipt, stock transfer, summary, customer list and order list API are implemented.
-- Customer registration, checkout/payment, order creation and lifecycle actions, full finance reporting, B2B price lists, media uploads, pallet dismantling into counted SKU units, stock reservations, returns and granular user management are not implemented yet.
-- Do not accept real orders or payments until those workflows, VAT, shipping, consumer terms, privacy notices, backups and production security are completed and tested.
-- Stock quantities are tracked independently per warehouse. Transfers are recorded as paired immutable movement rows and update both balances in one database transaction.
+- Implemented: admin login, product create/edit, public active catalogue, search and filters, quote-request capture as draft orders, customer records, stock receipt and stock transfer between two warehouses, summary and audit events.
+- Not implemented: online payment, paid checkout, customer self-service accounts, stock reservations, pallet dismantling into counted retail SKUs, returns, full B2B price lists, VAT/shipping calculations, finance reports, media uploads and granular staff management.
+- Quote requests are not paid orders or reservations. Confirm availability and terms manually.
+- Do not accept real payments until tax, shipping, consumer terms, privacy notices, backups, restore tests and production security checks are complete.
+- Stock quantities are tracked independently per warehouse. Transfers are recorded as paired movement rows and update both balances in one database transaction.
