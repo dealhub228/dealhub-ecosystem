@@ -9,6 +9,7 @@ on:
     branches:
       - feature/dealhub-customer-portal
       - feature/dealhub-cz-storefront
+      - feature/dealhub-ux-optimization
 
 jobs:
   validate:
