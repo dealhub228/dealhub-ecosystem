@@ -51,7 +51,7 @@ async function customerRequest(path,options={}){
 function setAccountView(view){
  $("#accountAuthView").hidden=view==="panel";
  $("#accountPanel").hidden=view!=="panel";
- $("[data-account-view]").forEach(b=>b.classList.toggle("active",b.dataset.accountView===view));
+ $$("[data-account-view]").forEach(b=>b.classList.toggle("active",b.dataset.accountView===view));
  $("#accountLoginForm").hidden=view!=="login";
  $("#accountRegisterForm").hidden=view!=="register";
 }
@@ -98,7 +98,7 @@ async function loadCustomerSession(){
  try{const data=await customerRequest("/api/customer/me");currentCustomer=data.customer;updateAccountButton()}
  catch(e){currentCustomer=null;updateAccountButton()}
 }
-$("[data-account-view]").forEach(b=>b.addEventListener("click",()=>setAccountView(b.dataset.accountView)));
+$$("[data-account-view]").forEach(b=>b.addEventListener("click",()=>setAccountView(b.dataset.accountView)));
 $("#closeAccount").addEventListener("click",()=>$("#accountDialog").close());
 $("#accountLoginForm").addEventListener("submit",async e=>{
  e.preventDefault();const form=e.currentTarget,button=form.querySelector('button[type="submit"]'),data=Object.fromEntries(new FormData(form).entries());
