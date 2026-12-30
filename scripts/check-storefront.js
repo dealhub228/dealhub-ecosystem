@@ -89,4 +89,11 @@ if (!detail.includes('localStorage.setItem("dh-language"') || !detail.includes('
   throw new Error("Detail page language or cart integration is missing.");
 }
 
+
+for (const key of ["inquiryTitle", "inquiryIntro", "nameLabel", "emailLabel", "phoneLabel", "companyLabel", "cancelInquiry", "sendInquiry"]) {
+  if (!html.includes(`data-i18n="${key}"`) || !app.includes(`${key}:`)) {
+    throw new Error(`Inquiry form translation is missing: ${key}`);
+  }
+}
+
 console.log("DealHub storefront smoke checks passed.");
