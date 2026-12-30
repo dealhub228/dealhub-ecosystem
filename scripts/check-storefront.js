@@ -121,3 +121,10 @@ const admin = read("admin.js");
 if (!admin.includes('class="order-status"') || !admin.includes("async function loadOrders()") || !server.includes('INQUIRY_STATUS_CHANGED')) {
   throw new Error("Manager queue status controls or audit event are missing.");
 }
+
+if (!server.includes('/api/admin/staff') || !server.includes('/api/admin/orders/:id/assignee') || !server.includes('INQUIRY_ASSIGNED')) {
+  throw new Error("Manager assignment API or audit event is missing.");
+}
+if (!admin.includes('class="order-assignee"') || !admin.includes('/assignee')) {
+  throw new Error("Manager assignment control is missing from the queue.");
+}
