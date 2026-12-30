@@ -48,10 +48,17 @@ async function loadLiveCatalog(){try{const r=await fetch("/api/catalog/products"
 loadLiveCatalog();
 
 let currentCustomer=null;
+let customerCsrfToken=null;
 async function customerRequest(path,options={}){
- const response=await fetch(path,{credentials:"same-origin",headers:{"Content-Type":"application/json",...(options.headers||{})},...options});
+ const method=String(options.method||"GET").toUpperCase(),headers={"Content-Type":"application/json",...(options.headers||{})};
+ if(!["GET","HEAD","OPTIONS"].includes(method)){
+  if(!customerCsrfToken){const tokenResponse=await fetch("/api/auth/csrf",{credentials:"same-origin",cache:"no-store"}),tokenData=await tokenResponse.json().catch(()=>({}));if(!tokenResponse.ok||!tokenData.token)throw Error("Не удалось получить CSRF-токен");customerCsrfToken=tokenData.token}
+  headers["X-CSRF-Token"]=customerCsrfToken;
+ }
+ const response=await fetch(path,{...options,credentials:"same-origin",headers,cache:"no-store"});
  const data=await response.json().catch(()=>({}));
  if(!response.ok)throw Error(data.error||"Не удалось выполнить запрос");
+ if(path==="/api/customer/login"||path==="/api/customer/register")customerCsrfToken=null;
  return data;
 }
 function setAccountView(view){
