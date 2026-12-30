@@ -138,3 +138,13 @@ if (!server.includes('/api/admin/reservations') || !server.includes('FOR UPDATE'
 if (!server.includes('/api/admin/reservations/:id/release') || !server.includes('STOCK_RESERVATION_RELEASED')) {
   throw new Error("Reservation release workflow is missing.");
 }
+
+if (!server.includes('/api/admin/pallets/:productId/dismantle') ||
+    !server.includes('PALLET_DISMANTLED') ||
+    !server.includes('manifestStatus!=="VERIFIED"') ||
+    !server.includes('sourcePalletId:pallet.productId')) {
+  throw new Error("Pallet dismantling guard, audit or SKU lineage is missing.");
+}
+if (!server.includes('SKU-"+pallet.product.code') || !server.includes('kind:"WRITE_OFF"')) {
+  throw new Error("Pallet dismantling must retire the parent pallet and create traceable child SKUs.");
+}
