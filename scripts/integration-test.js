@@ -71,8 +71,9 @@ async function main() {
 
   const palletProduct = await makeProduct("PALLET", "PALLET", true);
   const pallet = await prisma.pallet.create({ data: { productId: palletProduct.id, palletNumber: "PAL-CI-" + tag } });
+  const received = await request("/api/admin/inventory/receive", "POST", { productId: palletProduct.id, warehouseId: warehouse.id, quantity: 1, reason: "CI receipt PAL-00001 synthetic lot" });
+  assert(received.status === 201 && received.data.balance.quantity === 1, "Pallet warehouse receipt failed.");
   await prisma.palletItem.create({ data: { palletId: pallet.id, description: "Verified demo item", quantity: 3, known: true } });
-  await prisma.inventoryBalance.create({ data: { productId: palletProduct.id, warehouseId: warehouse.id, quantity: 1 } });
   const verify = await request("/api/admin/pallets/" + palletProduct.id + "/inspection", "PATCH", { manifestStatus: "VERIFIED" });
   assert(verify.status === 200, "Complete pallet manifest could not be verified.");
   const dismantle = await request("/api/admin/pallets/" + palletProduct.id + "/dismantle", "POST", { warehouseId: warehouse.id, reason: "CI integration dismantle" });
@@ -82,13 +83,34 @@ async function main() {
   assert((await prisma.inventoryBalance.findUnique({ where: { productId_warehouseId: { productId: palletProduct.id, warehouseId: warehouse.id } } })).quantity === 0, "Parent pallet stock was not retired.");
 
   const sale = await makeProduct("INQUIRY", "RETAIL_SKU");
-  const inquiry = { requestToken: crypto.randomUUID(), name: "CI Buyer", email: "buyer-" + tag + "@example.invalid", contactMethod: "EMAIL", items: [{ productId: sale.id, quantity: 1 }] };
+  const inquiry = { requestToken: crypto.randomUUID(), name: "CI Buyer", email: "buyer-" + tag + "@example.invalid", contactMethod: "EMAIL", city: "Praha", postalCode: "11000", items: [{ productId: sale.id, quantity: 1 }] };
   const submitted = await request("/api/inquiries", "POST", inquiry, false);
   const replay = await request("/api/inquiries", "POST", inquiry, false);
   assert(submitted.status === 201 && replay.status === 200 && replay.data.replayed, "Inquiry retry did not replay the original request.");
-  const count = await prisma.order.count({ where: { number: submitted.data.number } });
-  assert(count === 1, "Inquiry retry created duplicate orders.");
-  console.log("DealHub HTTP integration tests passed: last-unit concurrency, release, pallet dismantling lineage, inquiry idempotency.");
+  const order = await prisma.order.findUnique({ where: { number: submitted.data.number }, include: { lines: true, history: true } });
+  assert(order && order.lines.length === 1 && order.history.length === 1 && order.responseDueAt > new Date(), "Reseller inquiry record, line or response SLA is missing.");
+  const manager = await prisma.user.create({ data: { email: "manager-" + tag + "@example.invalid", name: "CI Sales Manager", passwordHash: await bcrypt.hash(password, 10), role: "SALES" } });
+  ids.users.push(manager.id);
+  const assigned = await request("/api/admin/orders/" + order.id + "/assignee", "PATCH", { assignedToId: manager.id });
+  assert(assigned.status === 200 && assigned.data.item.assignedToId === manager.id, "Manager assignment failed.");
+  const status = await request("/api/admin/orders/" + order.id + "/status", "PATCH", { status: "PROCESSING", note: "CI manager reviewing delivery" });
+  assert(status.status === 200, "Manager status update failed.");
+  const managed = await prisma.order.findUnique({ where: { id: order.id }, include: { history: true } });
+  assert(managed.assignedToId === manager.id && managed.history.length === 2, "Manager assignment or status history was not persisted.");
+
+  const defect = await prisma.product.create({ data: { code: "CI-" + tag + "-DEFECT", type: "RETAIL_SKU", title: "Known defect demo item", description: "DEMO: cosmetic scratch on housing; tested and working.", category: "CI", condition: "B", active: true, priceMinor: 9900, currency: "CZK" } });
+  ids.products.push(defect.id);
+  await prisma.inventoryBalance.create({ data: { productId: defect.id, warehouseId: warehouse.id, quantity: 2 } });
+  const detail = await request("/api/catalog/products/" + defect.code, "GET", undefined, false);
+  assert(detail.status === 200 && detail.data.item.condition === "B" && detail.data.item.availableQty === 2, "Verified defect product detail or stock is incorrect.");
+  const retailInquiry = { requestToken: crypto.randomUUID(), name: "CI Retail Buyer", phone: "+420700000000", contactMethod: "PHONE", city: "Brno", items: [{ productId: defect.id, quantity: 1 }] };
+  const retailSubmitted = await request("/api/inquiries", "POST", retailInquiry, false);
+  assert(retailSubmitted.status === 201, "Retail buyer inquiry for known-defect SKU failed.");
+  const retailOrder = await prisma.order.findUnique({ where: { number: retailSubmitted.data.number }, include: { lines: true } });
+  assert(retailOrder && retailOrder.contactMethod === "PHONE" && retailOrder.lines[0].productId === defect.id, "Retail inquiry record or selected SKU is incorrect.");
+  const remaining = await prisma.inventoryBalance.findUnique({ where: { productId_warehouseId: { productId: defect.id, warehouseId: warehouse.id } } });
+  assert(remaining.quantity === 2, "Inquiry must not silently reserve or decrement stock before manager confirmation.");
+  console.log("DealHub HTTP integration tests passed: last-unit concurrency, release, pallet receipt, verified dismantling lineage, reseller inquiry + manager SLA/assignment/history, retail known-defect inquiry, inquiry idempotency.");
 }
 main().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => {
   if (child) child.kill("SIGTERM");
