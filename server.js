@@ -109,6 +109,40 @@ app.post("/api/admin/pallets/:productId/items",auth,role("OWNER","ADMIN","WAREHO
 }));
 app.get("/api/admin/warehouses",auth,role(...roles,"SALES"),wrap(async(q,s)=>s.json({items:await prisma.warehouse.findMany({where:{active:true},orderBy:{code:"asc"}})})));
 app.get("/api/admin/inventory",auth,role(...roles,"SALES"),wrap(async(q,s)=>s.json({items:await prisma.inventoryBalance.findMany({include:{product:{select:{code:true,title:true,type:true}},warehouse:{select:{code:true,name:true}}},orderBy:[{warehouse:{code:"asc"}},{updatedAt:"desc"}],take:500})})));
+app.post("/api/admin/reservations",auth,role("OWNER","ADMIN","SALES"),wrap(async(q,s)=>{
+ const v=z.object({productId:z.string().uuid(),warehouseId:z.string().uuid(),quantity:qty,idempotencyKey:z.string().uuid(),ttlMinutes:z.number().int().min(1).max(1440).default(60)}).safeParse(q.body);
+ if(!v.success)return fail(s,400,"Некорректные данные резерва");
+ const d=v.data;
+ const result=await prisma.$transaction(async tx=>{
+  const replay=await tx.reservation.findUnique({where:{idempotencyKey:d.idempotencyKey}});
+  if(replay)return {reservation:replay,replayed:true};
+  const locked=await tx.$queryRaw`SELECT "id" FROM "InventoryBalance" WHERE "productId"=${d.productId}::uuid AND "warehouseId"=${d.warehouseId}::uuid FOR UPDATE`;
+  if(!locked.length)throw Object.assign(Error("На выбранном складе нет остатка"),{status:409});
+  const now=new Date();
+  await tx.reservation.updateMany({where:{productId:d.productId,warehouseId:d.warehouseId,status:"ACTIVE",expiresAt:{lte:now}},data:{status:"EXPIRED"}});
+  const balance=await tx.inventoryBalance.findUnique({where:{productId_warehouseId:{productId:d.productId,warehouseId:d.warehouseId}}});
+  const reserved=await tx.reservation.aggregate({where:{productId:d.productId,warehouseId:d.warehouseId,status:"ACTIVE",expiresAt:{gt:now}},_sum:{quantity:true}});
+  const available=balance.quantity-(reserved._sum.quantity||0);
+  if(available<d.quantity)throw Object.assign(Error("Недостаточно свободного остатка для резерва"),{status:409});
+  const reservation=await tx.reservation.create({data:{idempotencyKey:d.idempotencyKey,productId:d.productId,warehouseId:d.warehouseId,quantity:d.quantity,expiresAt:new Date(now.getTime()+d.ttlMinutes*60000),actorId:q.session.user.id}});
+  await audit(tx,q.session.user.id,"STOCK_RESERVED","Reservation",reservation.id,{productId:d.productId,warehouseId:d.warehouseId,quantity:d.quantity,expiresAt:reservation.expiresAt});
+  return {reservation,replayed:false};
+ });
+ s.status(result.replayed?200:201).json({ok:true,...result});
+}));
+app.patch("/api/admin/reservations/:id/release",auth,role("OWNER","ADMIN","SALES"),wrap(async(q,s)=>{
+ const result=await prisma.$transaction(async tx=>{
+  const current=await tx.reservation.findUnique({where:{id:q.params.id}});
+  if(!current)throw Object.assign(Error("Резерв не найден"),{status:404});
+  if(current.status!=="ACTIVE")throw Object.assign(Error("Резерв уже не активен"),{status:409});
+  const locked=await tx.$queryRaw`SELECT "id" FROM "InventoryBalance" WHERE "productId"=${current.productId}::uuid AND "warehouseId"=${current.warehouseId}::uuid FOR UPDATE`;
+  const updated=await tx.reservation.update({where:{id:current.id},data:{status:"RELEASED"}});
+  await audit(tx,q.session.user.id,"STOCK_RESERVATION_RELEASED","Reservation",updated.id,{quantity:updated.quantity});
+  return updated;
+ });
+ s.json({item:result});
+}));
+
 app.post("/api/admin/inventory/receive",auth,role(...roles),wrap(async(q,s)=>{const v=z.object({productId:z.string().uuid(),warehouseId:z.string().uuid(),quantity:qty,reason:z.string().min(3).max(300)}).safeParse(q.body);if(!v.success)return fail(s,400,"Проверьте товар, склад, количество и основание");const d=v.data,result=await prisma.$transaction(async tx=>{const p=await tx.product.findUniqueOrThrow({where:{id:d.productId}});await tx.warehouse.findUniqueOrThrow({where:{id:d.warehouseId}});const balance=await tx.inventoryBalance.upsert({where:{productId_warehouseId:{productId:d.productId,warehouseId:d.warehouseId}},create:{productId:d.productId,warehouseId:d.warehouseId,quantity:d.quantity},update:{quantity:{increment:d.quantity}}});const movement=await tx.inventoryTransaction.create({data:{productId:d.productId,warehouseId:d.warehouseId,quantityDelta:d.quantity,kind:"RECEIPT",reason:d.reason,actorId:q.session.user.id}});await audit(tx,q.session.user.id,"STOCK_RECEIVED","InventoryTransaction",movement.id,{code:p.code,quantity:d.quantity,reason:d.reason});return{balance,movement}});s.status(201).json(result)}));
 app.post("/api/admin/inventory/transfer",auth,role(...roles),wrap(async(q,s)=>{const v=z.object({productId:z.string().uuid(),fromWarehouseId:z.string().uuid(),toWarehouseId:z.string().uuid(),quantity:qty,reason:z.string().min(3).max(300)}).safeParse(q.body);if(!v.success||v.data.fromWarehouseId===v.data.toWarehouseId)return fail(s,400,"Проверьте склады и количество");const d=v.data,result=await prisma.$transaction(async tx=>{const moved=await tx.inventoryBalance.updateMany({where:{productId:d.productId,warehouseId:d.fromWarehouseId,quantity:{gte:d.quantity}},data:{quantity:{decrement:d.quantity}}});if(moved.count!==1)throw Object.assign(Error("Недостаточно остатка на исходном складе"),{status:409});const id=crypto.randomUUID();await tx.inventoryBalance.upsert({where:{productId_warehouseId:{productId:d.productId,warehouseId:d.toWarehouseId}},create:{productId:d.productId,warehouseId:d.toWarehouseId,quantity:d.quantity},update:{quantity:{increment:d.quantity}}});const common={productId:d.productId,reason:d.reason,transferId:id,actorId:q.session.user.id};await tx.inventoryTransaction.createMany({data:[{...common,warehouseId:d.fromWarehouseId,kind:"TRANSFER_OUT",quantityDelta:-d.quantity},{...common,warehouseId:d.toWarehouseId,kind:"TRANSFER_IN",quantityDelta:d.quantity}]});await audit(tx,q.session.user.id,"STOCK_TRANSFERRED","InventoryTransfer",id,d);return{transferId:id,ok:true}});s.status(201).json(result)}));
 app.get("/api/admin/orders",auth,role(...roles,"SALES","FINANCE"),wrap(async(q,s)=>s.json({items:await prisma.order.findMany({include:{customer:{select:{id:true,name:true,email:true,phone:true,company:true,ico:true}},assignedTo:{select:{id:true,name:true,email:true,role:true}},lines:{include:{product:{select:{code:true,title:true,type:true}}}},history:{orderBy:{createdAt:"asc"}}},orderBy:{createdAt:"desc"},take:100})})));
