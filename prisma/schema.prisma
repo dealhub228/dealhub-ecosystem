@@ -37,6 +37,11 @@ enum InventoryKind {
   WRITE_OFF
   ADJUSTMENT
 }
+enum ManifestStatus {
+  UNKNOWN
+  PARTIAL
+  VERIFIED
+}
 enum ContactMethod {
   EMAIL
   PHONE
@@ -90,7 +95,7 @@ model Pallet {
   palletNumber  String @unique
   location      String?
   weightKg      Float?
-  manifestKnown Boolean @default(false)
+  manifestStatus ManifestStatus @default(UNKNOWN)
   product       Product @relation(fields: [productId], references: [id], onDelete: Cascade)
   items         PalletItem[]
 }
