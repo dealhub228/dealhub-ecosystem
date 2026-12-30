@@ -6,11 +6,13 @@ const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 const html = read("index.html");
 const app = read("app.js");
 const css = read("styles.css");
+const server = read("server.js");
+const detail = read("product-detail.js");
 
 const requiredIds = [
   "categoryGrid", "palletGrid", "products", "productGrid",
   "conditionFilter", "sortFilter", "stockFilter", "priceMax",
-  "clearFilters", "searchInput", "cartDrawer", "accountDialog"
+  "clearFilters", "searchInput", "cartDrawer", "accountDialog", "demoNote"
 ];
 
 const missing = requiredIds.filter((id) => !html.includes(`id="${id}"`));
@@ -48,6 +50,23 @@ for (const key of ["clearFilters", "filtersCleared"]) {
   if (!app.includes(`${key}:`)) {
     throw new Error(`Missing catalogue translation key: ${key}`);
   }
+}
+
+
+if (!html.includes('id="viewAllPallets"') || !html.includes('href="#pallets" id="viewAllPallets"')) {
+  throw new Error("The all-pallets link must stay on the #pallets section.");
+}
+if (!html.includes('mailto:dealhubcz@gmail.com') || html.includes('info@dealhub.cz') || html.includes('business@dealhub.cz')) {
+  throw new Error("Unverified contact placeholders remain in the storefront.");
+}
+if (!server.includes('app.get("/p/:code"') || !server.includes('app.get("/api/catalog/products/:code"')) {
+  throw new Error("Stable product detail route or detail API is missing.");
+}
+if (!detail.includes('"PAL-00001"') || !detail.includes('"SKU-DEMO-00001"') || !detail.includes("DEMO")) {
+  throw new Error("Explicit demo pallet and retail detail fixtures are missing.");
+}
+if (!detail.includes("manifestKnown") || !detail.includes("knownCount")) {
+  throw new Error("Pallet manifest completeness states are missing.");
 }
 
 console.log("DealHub storefront smoke checks passed.");
