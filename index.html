@@ -65,16 +65,16 @@
   <div id="accountAuthView">
    <div class="account-tabs"><button type="button" class="active" data-account-view="login">Вход</button><button type="button" data-account-view="register">Регистрация</button></div>
    <form id="accountLoginForm" class="account-form">
-    <label>Email<input name="email" type="email" autocomplete="email" required></label>
+    <label><span data-i18n="emailLabel">Email</span><input name="email" type="email" autocomplete="email" required></label>
     <label>Пароль<input name="password" type="password" autocomplete="current-password" required></label>
     <p class="account-error" id="accountLoginError" role="alert"></p>
     <button class="btn btn-orange" type="submit">Войти в кабинет</button>
    </form>
    <form id="accountRegisterForm" class="account-form" hidden>
-    <label>Имя и фамилия<input name="name" minlength="2" maxlength="120" autocomplete="name" required></label>
+    <label><span data-i18n="nameLabel">Имя и фамилия</span><input name="name" minlength="2" maxlength="120" autocomplete="name" required></label>
     <label>Email<input name="email" type="email" autocomplete="email" required></label>
     <label>Телефон (необязательно)<input name="phone" type="tel" autocomplete="tel"></label>
-    <label>Компания (необязательно)<input name="company" autocomplete="organization"></label>
+    <label><span data-i18n="companyLabel">Компания (необязательно)</span><input name="company" autocomplete="organization"></label>
     <label>Пароль (минимум 10 символов)<input name="password" type="password" minlength="10" autocomplete="new-password" required></label>
     <p class="account-error" id="accountRegisterError" role="alert"></p>
     <button class="btn btn-orange" type="submit">Создать аккаунт</button>
@@ -89,7 +89,7 @@
   </section>
  </div>
 </dialog>
-<dialog id="inquiryDialog"><form id="inquiryForm" class="inquiry-form"><div class="inquiry-head"><div><span class="section-kicker">DEALHUB CZ</span><h2>Запросить наличие и условия</h2></div><button type="button" id="closeInquiry" aria-label="Close">✕</button></div><p>Оставьте контакты — мы подтвердим наличие, стоимость и доставку. Это запрос, не оплата и не подтверждённый заказ.</p><label>Имя и фамилия<input name="name" required minlength="2" maxlength="120" autocomplete="name"></label><label>Email<input name="email" type="email" required autocomplete="email"></label><label>Телефон<input name="phone" type="tel" autocomplete="tel"></label><label>Компания (необязательно)<input name="company" autocomplete="organization"></label><div class="inquiry-actions"><button type="button" id="cancelInquiry">Отмена</button><button type="submit" class="btn btn-orange">Отправить запрос</button></div></form></dialog>
+<dialog id="inquiryDialog"><form id="inquiryForm" class="inquiry-form"><div class="inquiry-head"><div><span class="section-kicker">DEALHUB CZ</span><h2 data-i18n="inquiryTitle">Запросить наличие и условия</h2></div><button type="button" id="closeInquiry" aria-label="Close">✕</button></div><p data-i18n="inquiryIntro">Оставьте контакты — мы подтвердим наличие, стоимость и доставку. Это запрос, не оплата и не подтверждённый заказ.</p><label>Имя и фамилия<input name="name" required minlength="2" maxlength="120" autocomplete="name"></label><label>Email<input name="email" type="email" required autocomplete="email"></label><label><span data-i18n="phoneLabel">Телефон</span><input name="phone" type="tel" autocomplete="tel"></label><label>Компания (необязательно)<input name="company" autocomplete="organization"></label><div class="inquiry-actions"><button type="button" id="cancelInquiry" data-i18n="cancelInquiry">Отмена</button><button type="submit" class="btn btn-orange" data-i18n="sendInquiry">Отправить запрос</button></div></form></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <aside class="cart-drawer" id="cartDrawer" aria-hidden="true"><div class="drawer-head"><h2 data-i18n="cartTitle">Ваша корзина</h2><button id="closeCart" aria-label="Close">✕</button></div><div id="cartItems" class="cart-items"></div><div class="drawer-foot"><p data-i18n="cartDemo">Демо-режим: оформление заказа пока не подключено.</p><button class="btn btn-orange" id="requestCart" data-i18n="requestCart">Запросить список по email</button></div></aside><div class="overlay" id="overlay"></div>
 </body></html>
