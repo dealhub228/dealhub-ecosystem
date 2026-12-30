@@ -118,6 +118,6 @@ if (!server.includes('responseDueAt:new Date(Date.now()+24*60*60*1000)') ||
   throw new Error("Manager workflow, SLA or status history is missing.");
 }
 const admin = read("admin.js");
-if (!admin.includes('class="order-status"') || !admin.includes('INQUIRY_STATUS_CHANGED') || !admin.includes("async function loadOrders()")) {
+if (!admin.includes('class="order-status"') || !admin.includes("async function loadOrders()") || !server.includes('INQUIRY_STATUS_CHANGED')) {
   throw new Error("Manager queue status controls or audit event are missing.");
 }
