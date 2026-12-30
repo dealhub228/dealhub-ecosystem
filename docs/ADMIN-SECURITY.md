@@ -34,7 +34,7 @@ Existing endpoints must be audited against this matrix before opening the panel 
 
 ## Required next implementation stages
 
-1. Add strict per-action authorization tests and a deny-by-default permission map.
+1. Add strict per-action authorization tests and a deny-by-default permission map. Owner-role changes now run at Serializable isolation; serialization conflicts return HTTP 409 for a safe retry. This protects the last-active-owner invariant against concurrent role changes, subject to database integration testing.
 2. Add idempotency keys to stock-changing operations and unique/atomic product-code allocation.
 3. Add append-only audit browsing and actor/time filters.
 4. Implement order status transition rules and audit every transition.
