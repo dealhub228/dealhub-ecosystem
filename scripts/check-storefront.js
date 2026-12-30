@@ -105,3 +105,19 @@ if (!app.includes("inquiryRequestToken") || !app.includes("requestToken:inquiryR
 }
 
 console.log("DealHub storefront smoke checks passed.");
+
+if (!html.includes('name="contactMethod"') || !html.includes('name="city"') || !html.includes('name="postalCode"')) {
+  throw new Error("Inquiry contact preference and delivery location fields are missing.");
+}
+if (!app.includes('contactMethod:f.get("contactMethod")') || !app.includes('postalCode:f.get("postalCode")')) {
+  throw new Error("Inquiry form does not submit its contact and delivery fields.");
+}
+if (!server.includes('responseDueAt:new Date(Date.now()+24*60*60*1000)') ||
+    !server.includes('history:{create:{status:"PENDING"') ||
+    !server.includes('/api/admin/orders/:id/status')) {
+  throw new Error("Manager workflow, SLA or status history is missing.");
+}
+const admin = read("admin.js");
+if (!admin.includes('class="order-status"') || !admin.includes('INQUIRY_STATUS_CHANGED')) {
+  throw new Error("Manager queue status controls or audit event are missing.");
+}
