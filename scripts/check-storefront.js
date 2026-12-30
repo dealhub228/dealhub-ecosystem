@@ -135,6 +135,9 @@ if (!server.includes('/api/admin/pallets/:productId/inspection') || !server.incl
 if (!server.includes('/api/admin/reservations') || !server.includes('FOR UPDATE') || !server.includes('expiresAt:{gt:now}') || !server.includes('STOCK_RESERVED')) {
   throw new Error("Atomic reservation, expiry or audit logic is missing.");
 }
+if (!server.includes("afterLockReplay") || server.indexOf("afterLockReplay") < server.indexOf("FOR UPDATE")) {
+  throw new Error("Concurrent retries must recheck the idempotency key after acquiring the stock-row lock.");
+}
 if (!server.includes('/api/admin/reservations/:id/release') || !server.includes('STOCK_RESERVATION_RELEASED')) {
   throw new Error("Reservation release workflow is missing.");
 }
