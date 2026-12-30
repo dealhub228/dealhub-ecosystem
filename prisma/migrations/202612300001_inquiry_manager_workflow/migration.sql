@@ -1,6 +1,5 @@
--- Add enquiry contact and manager workflow metadata
--- Customer password hash is required by the existing customer authentication API.
-ALTER TABLE "Customer" ADD COLUMN "passwordHash" TEXT;
+-- Add enquiry contact and manager workflow metadata.
+-- Customer.passwordHash is added by 20261229150000_customer_accounts.
 CREATE TYPE "ContactMethod" AS ENUM ('EMAIL', 'PHONE');
 ALTER TABLE "Order" ADD COLUMN "contactMethod" "ContactMethod" NOT NULL DEFAULT 'EMAIL', ADD COLUMN "city" TEXT, ADD COLUMN "postalCode" TEXT, ADD COLUMN "responseDueAt" TIMESTAMP(3);
 CREATE TABLE "OrderHistory" ("id" UUID NOT NULL, "orderId" UUID NOT NULL, "status" "OrderStatus" NOT NULL, "note" TEXT, "actorId" UUID, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, CONSTRAINT "OrderHistory_pkey" PRIMARY KEY ("id"));
