@@ -5,9 +5,11 @@ const html=fs.readFileSync("admin.html","utf8");
 const checks=[
  ["CSP is enabled",!server.includes("contentSecurityPolicy:false")&&server.includes("frameAncestors")],
  ["CSRF token endpoint exists",server.includes('app.get("/api/auth/csrf"')],
- ["unsafe admin/auth requests are CSRF checked",server.includes('q.path.startsWith("/api/admin/")')&&server.includes("timingSafeEqual")],
+ ["unsafe admin/auth requests are CSRF checked",server.includes('q.path.startsWith("/api/admin/")')&&server.includes('q.path.startsWith("/api/customer/")')&&server.includes("timingSafeEqual")],
  ["admin client fetches and sends CSRF token",admin.includes('"/api/auth/csrf"')&&admin.includes('"X-CSRF-Token"')],
  ["admin client keeps same-origin credentials",admin.includes('credentials:"same-origin"')],
+ ["customer account mutations use CSRF tokens",fs.readFileSync("app.js","utf8").includes("customerCsrfToken")&&fs.readFileSync("app.js","utf8").includes('headers["X-CSRF-Token"]=customerCsrfToken')],
+ ["finance summary excludes warehouse and stock details",server.includes('if(q.session.user.role==="FINANCE")return s.json({metrics:{products,customers,orders}})')],
  ["admin account active state and role are revalidated",server.includes('const auth=wrap(async')&&server.includes('select:{id:true,email:true,name:true,role:true,active:true}')],
  ["product mutations exclude warehouse-only role",server.includes('app.post("/api/admin/products",auth,role(...managementRoles)')&&server.includes('app.patch("/api/admin/products/:id",auth,role(...managementRoles)')],
  ["product codes use collision-resistant random identifiers",server.includes('crypto.randomBytes(5).toString("hex").toUpperCase()')],
