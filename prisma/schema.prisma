@@ -61,6 +61,7 @@ model User {
   createdAt    DateTime @default(now())
   transactions InventoryTransaction[]
   auditEvents  AuditEvent[]
+  assignedOrders Order[] @relation("OrderAssignee")
 }
 model Product {
   id          String @id @default(uuid()) @db.Uuid
@@ -159,6 +160,8 @@ model Order {
   city       String?
   postalCode String?
   responseDueAt DateTime?
+  assignedToId String? @db.Uuid
+  assignedTo User? @relation("OrderAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
   createdAt  DateTime @default(now())
   history    OrderHistory[]
   customer   Customer @relation(fields: [customerId], references: [id])
