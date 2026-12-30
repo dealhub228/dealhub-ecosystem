@@ -110,6 +110,37 @@ app.post("/api/admin/pallets/:productId/items",auth,role("OWNER","ADMIN","WAREHO
 }));
 app.get("/api/admin/warehouses",auth,role(...roles,"SALES"),wrap(async(q,s)=>s.json({items:await prisma.warehouse.findMany({where:{active:true},orderBy:{code:"asc"}})})));
 app.get("/api/admin/inventory",auth,role(...roles,"SALES"),wrap(async(q,s)=>s.json({items:await prisma.inventoryBalance.findMany({include:{product:{select:{code:true,title:true,type:true}},warehouse:{select:{code:true,name:true}}},orderBy:[{warehouse:{code:"asc"}},{updatedAt:"desc"}],take:500})})));
+app.post("/api/admin/pallets/:productId/dismantle",auth,role("OWNER","ADMIN","WAREHOUSE"),wrap(async(q,s)=>{
+ const v=z.object({warehouseId:z.string().uuid(),reason:z.string().trim().min(5).max(300)}).safeParse(q.body);
+ if(!v.success)return fail(s,400,"Укажите склад и основание разбора");
+ const d=v.data;
+ const result=await prisma.$transaction(async tx=>{
+  const pallet=await tx.pallet.findUnique({where:{productId:q.params.productId},include:{product:true,items:{orderBy:{id:"asc"}}}});
+  if(!pallet)throw Object.assign(Error("Палета не найдена"),{status:404});
+  if(pallet.dismantledAt||!pallet.product.active)throw Object.assign(Error("Палета уже выведена из продажи"),{status:409});
+  if(pallet.manifestStatus!=="VERIFIED"||!pallet.items.length||pallet.items.some(item=>!item.known||!item.quantity||item.quantity<1))
+   throw Object.assign(Error("Разбор разрешён только после полной проверки состава и количества"),{status:409});
+  const locked=await tx.$queryRaw`SELECT "id","quantity" FROM "InventoryBalance" WHERE "productId"=${pallet.productId}::uuid AND "warehouseId"=${d.warehouseId}::uuid FOR UPDATE`;
+  if(!locked.length||locked[0].quantity!==1)throw Object.assign(Error("Для разбора требуется ровно одна физическая палета на выбранном складе"),{status:409});
+  const activeReservations=await tx.reservation.count({where:{productId:pallet.productId,warehouseId:d.warehouseId,status:"ACTIVE",expiresAt:{gt:new Date()}}});
+  if(activeReservations)throw Object.assign(Error("Сначала освободите активный резерв палеты"),{status:409});
+  const balance=await tx.inventoryBalance.update({where:{productId_warehouseId:{productId:pallet.productId,warehouseId:d.warehouseId}},data:{quantity:0}});
+  const parentMove=await tx.inventoryTransaction.create({data:{productId:pallet.productId,warehouseId:d.warehouseId,quantityDelta:-1,kind:"WRITE_OFF",reason:"Dismantled: "+d.reason,actorId:q.session.user.id}});
+  const created=[];
+  for(let i=0;i<pallet.items.length;i++){
+   const line=pallet.items[i],code="SKU-"+pallet.product.code+"-"+String(i+1).padStart(2,"0");
+   const sku=await tx.product.create({data:{code,type:"RETAIL_SKU",title:line.description,description:"Получено при разборе палеты "+pallet.palletNumber,category:pallet.product.category,condition:pallet.product.condition,priceMinor:0,currency:pallet.product.currency,active:false,sourcePalletId:pallet.productId}});
+   await tx.inventoryBalance.create({data:{productId:sku.id,warehouseId:d.warehouseId,quantity:line.quantity}});
+   await tx.inventoryTransaction.create({data:{productId:sku.id,warehouseId:d.warehouseId,quantityDelta:line.quantity,kind:"RECEIPT",reason:"Dismantled from "+pallet.palletNumber,actorId:q.session.user.id}});
+   created.push({id:sku.id,code:sku.code,quantity:line.quantity});
+  }
+  await tx.pallet.update({where:{id:pallet.id},data:{dismantledAt:new Date()}});
+  await tx.product.update({where:{id:pallet.productId},data:{active:false}});
+  await audit(tx,q.session.user.id,"PALLET_DISMANTLED","Pallet",pallet.id,{palletCode:pallet.product.code,warehouseId:d.warehouseId,reason:d.reason,childSkus:created,parentMovementId:parentMove.id});
+  return {palletCode:pallet.product.code,remainingPalletQty:0,createdSkus:created};
+ });
+ s.status(201).json({ok:true,...result});
+}));
 app.post("/api/admin/reservations",auth,role("OWNER","ADMIN","SALES"),wrap(async(q,s)=>{
  const v=z.object({productId:z.string().uuid(),warehouseId:z.string().uuid(),quantity:qty,idempotencyKey:z.string().uuid(),ttlMinutes:z.number().int().min(1).max(1440).default(60)}).safeParse(q.body);
  if(!v.success)return fail(s,400,"Некорректные данные резерва");
