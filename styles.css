@@ -96,3 +96,142 @@ button,select{touch-action:manipulation}
  #products .product-grid,#pallets .product-grid{grid-template-columns:1fr}
  .product-image{height:170px}
 }
+
+
+/* DealHub CZ — cinematic green motion background */
+.hero{
+  position:relative;
+  isolation:isolate;
+  background:
+    radial-gradient(ellipse at 78% 42%,rgba(0,255,112,.16),transparent 42%),
+    radial-gradient(ellipse at 12% 90%,rgba(0,170,82,.12),transparent 38%),
+    linear-gradient(112deg,#04130f 0%,#071b19 48%,#09271f 100%);
+}
+.hero::before{
+  content:"";
+  position:absolute;
+  z-index:-1;
+  inset:-35%;
+  pointer-events:none;
+  opacity:.75;
+  background:
+    radial-gradient(ellipse at 72% 45%,rgba(0,255,119,.24),transparent 22%),
+    radial-gradient(ellipse at 26% 72%,rgba(0,210,100,.13),transparent 25%);
+  filter:blur(30px);
+  animation:dh-ambient 12s ease-in-out infinite alternate;
+}
+.hero::after{
+  content:"";
+  position:absolute;
+  z-index:0;
+  pointer-events:none;
+  left:-55%;
+  top:42%;
+  width:210%;
+  height:3px;
+  opacity:.8;
+  transform:rotate(-13deg);
+  background:linear-gradient(90deg,transparent 0%,rgba(0,255,115,0) 24%,rgba(0,255,115,.15) 38%,#42ff9b 50%,rgba(0,255,115,.18) 62%,transparent 78%);
+  box-shadow:0 0 12px #00ff83,0 0 34px #00d975,0 0 70px #00c76b;
+  animation:dh-light-sweep 8s ease-in-out infinite;
+}
+.hero-grid{position:relative;z-index:1}
+.hero-visual{
+  background:
+    radial-gradient(ellipse at 58% 58%,rgba(0,255,120,.2),transparent 58%),
+    linear-gradient(145deg,#09251e,#06121c 75%);
+  box-shadow:inset 0 0 70px rgba(0,255,115,.08);
+}
+.warehouse-glow{
+  background:
+    radial-gradient(ellipse at 60% 48%,rgba(255,155,36,.19),transparent 50%),
+    linear-gradient(120deg,transparent 28%,rgba(0,255,122,.13) 50%,transparent 72%);
+  background-size:100% 100%,220% 100%;
+  animation:dh-warehouse-glow 7s ease-in-out infinite alternate;
+}
+.warehouse-scene{animation:dh-scene-drift 14s ease-in-out infinite alternate}
+.forklift{animation:dh-forklift-shift 6s ease-in-out infinite alternate}
+.pallet-stack{animation:dh-pallet-glow 4.5s ease-in-out infinite alternate}
+@keyframes dh-ambient{
+  0%{transform:translate3d(-3%,1%,0) scale(.96);opacity:.45}
+  100%{transform:translate3d(3%,-2%,0) scale(1.08);opacity:.9}
+}
+@keyframes dh-light-sweep{
+  0%,12%{transform:translateX(-12%) translateY(55px) rotate(-13deg);opacity:0}
+  28%{opacity:.9}
+  55%{transform:translateX(12%) translateY(-42px) rotate(-13deg);opacity:.65}
+  78%,100%{transform:translateX(25%) translateY(-85px) rotate(-13deg);opacity:0}
+}
+@keyframes dh-warehouse-glow{
+  0%{background-position:0 0,0% 50%;filter:brightness(.85)}
+  100%{background-position:0 0,100% 50%;filter:brightness(1.2)}
+}
+@keyframes dh-scene-drift{
+  0%{transform:translateX(-3px) scale(1)}
+  100%{transform:translateX(4px) scale(1.015)}
+}
+@keyframes dh-forklift-shift{
+  0%{transform:translateX(0)}
+  100%{transform:translateX(-5px)}
+}
+@keyframes dh-pallet-glow{
+  0%{filter:drop-shadow(0 0 0 rgba(0,255,120,0))}
+  100%{filter:drop-shadow(0 0 13px rgba(0,255,120,.22))}
+}
+@media(prefers-reduced-motion:reduce){
+  .hero::before,.hero::after,.warehouse-glow,.warehouse-scene,.forklift,.pallet-stack{animation:none!important}
+}
+
+
+/* Temporary Just Do It video hero — audio starts only after visitor presses Play */
+.hero-video{
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  gap:10px;
+  padding:12px;
+  background:linear-gradient(145deg,#06150f,#0b2419 52%,#071321);
+  border:1px solid rgba(0,255,125,.22);
+  box-shadow:0 18px 60px rgba(0,0,0,.24),inset 0 0 50px rgba(0,255,115,.08);
+}
+.hero-video::before{
+  content:"";
+  position:absolute;
+  inset:-25%;
+  z-index:0;
+  pointer-events:none;
+  background:radial-gradient(ellipse at 50% 50%,rgba(0,255,115,.16),transparent 58%);
+  animation:dh-ambient 9s ease-in-out infinite alternate;
+}
+.video-frame{
+  position:relative;
+  z-index:1;
+  width:100%;
+  aspect-ratio:16/9;
+  overflow:hidden;
+  border-radius:6px;
+  background:#000;
+  box-shadow:0 8px 30px rgba(0,0,0,.42);
+}
+.video-frame iframe{
+  display:block;
+  width:100%;
+  height:100%;
+  border:0;
+}
+.video-note{
+  position:relative;
+  z-index:1;
+  color:#b9f8d1;
+  font-size:9px;
+  font-weight:800;
+  letter-spacing:2px;
+  text-align:center;
+}
+@media(max-width:760px){
+  .hero-video{height:auto;min-height:0;padding:8px;border-radius:8px}
+  .video-note{font-size:8px;letter-spacing:1.4px}
+}
+@media(prefers-reduced-motion:reduce){
+  .hero-video::before{animation:none}
+}
