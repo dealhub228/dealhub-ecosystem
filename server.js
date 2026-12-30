@@ -21,9 +21,9 @@ app.get("/p/:code",(q,s)=>s.sendFile(__dirname+"/product.html"));
 app.get("/api/catalog/products/:code",wrap(async(q,s)=>{const item=await prisma.product.findFirst({where:{code:String(q.params.code).slice(0,80),active:true},include:{balances:{select:{quantity:true}},pallet:{include:{items:true}}}});if(!item)return fail(s,404,"Позиция не найдена");s.json({item:{id:item.id,code:item.code,type:item.type,title:item.title,description:item.description,category:item.category,brand:item.brand,condition:item.condition,priceMinor:item.priceMinor,currency:item.currency,availableQty:item.balances.reduce((n,b)=>n+b.quantity,0),pallet:item.pallet?{palletNumber:item.pallet.palletNumber,manifestKnown:item.pallet.manifestKnown,weightKg:item.pallet.weightKg,location:item.pallet.location,items:item.pallet.items.map(x=>({description:x.description,quantity:x.quantity,known:x.known}))}:null}})}));
 const inquiryLimiter=rateLimit({windowMs:3600000,limit:10,standardHeaders:true,legacyHeaders:false});
 app.post("/api/inquiries",inquiryLimiter,wrap(async(q,s)=>{
- const v=z.object({requestToken:z.string().uuid(),name:z.string().trim().min(2).max(120),email:z.string().email().max(190),phone:z.string().max(40).optional().default(""),company:z.string().max(160).optional().default(""),contactMethod:z.enum(["EMAIL","PHONE"]),city:z.string().trim().max(120).optional().default(""),postalCode:z.string().trim().max(20).optional().default(""),items:z.array(z.object({productId:z.string().uuid(),quantity:qty})).min(1).max(50)}).safeParse(q.body);
+ const v=z.object({requestToken:z.string().uuid(),name:z.string().trim().min(2).max(120),email:z.string().email().max(190).optional().or(z.literal("")),phone:z.string().max(40).optional().default(""),company:z.string().max(160).optional().default(""),contactMethod:z.enum(["EMAIL","PHONE"]),city:z.string().trim().max(120).optional().default(""),postalCode:z.string().trim().max(20).optional().default(""),items:z.array(z.object({productId:z.string().uuid(),quantity:qty})).min(1).max(50)}).safeParse(q.body);
  if(!v.success)return fail(s,400,"Проверьте контактные данные и состав запроса");
- const d=v.data,number="DH-"+new Date().toISOString().slice(0,10).replace(/-/g,"")+"-"+crypto.createHash("sha256").update(d.requestToken).digest("hex").slice(0,12).toUpperCase();
+ const d=v.data;if((d.contactMethod==="EMAIL"&&!d.email)||(d.contactMethod==="PHONE"&&!d.phone))return fail(s,400,"Укажите выбранный способ связи");const number="DH-"+new Date().toISOString().slice(0,10).replace(/-/g,"")+"-"+crypto.createHash("sha256").update(d.requestToken).digest("hex").slice(0,12).toUpperCase();
  const existingOrder=await prisma.order.findUnique({where:{number},include:{lines:true}});
  if(existingOrder)return s.status(200).json({ok:true,replayed:true,number:existingOrder.number,status:existingOrder.status,message:"Этот запрос уже был принят."});
  const ids=[...new Set(d.items.map(x=>x.productId))],products=await prisma.product.findMany({where:{id:{in:ids},active:true}});
@@ -33,7 +33,7 @@ app.post("/api/inquiries",inquiryLimiter,wrap(async(q,s)=>{
  if(!Number.isSafeInteger(totalMinor))return fail(s,400,"Слишком большая сумма запроса");
  try {
   const order=await prisma.$transaction(async tx=>{
-   const email=d.email.toLowerCase(),existing=await tx.customer.findUnique({where:{email}});
+   const email=d.email?d.email.toLowerCase():null,existing=email?await tx.customer.findUnique({where:{email}}):null;
    if(existing?.passwordHash&&q.session.customer?.id!==existing.id)throw Object.assign(Error("Для этого email уже существует аккаунт. Войдите в личный кабинет, чтобы отправить запрос."),{status:409});
    const customer=existing||await tx.customer.create({data:{name:d.name,email,phone:d.phone||null,company:d.company||null}});
    return tx.order.create({data:{number,customerId:customer.id,status:"PENDING",currency:"CZK",totalMinor,contactMethod:d.contactMethod,city:d.city||null,postalCode:d.postalCode||null,responseDueAt:new Date(Date.now()+24*60*60*1000),lines:{create:lines,history:{create:{status:"PENDING",note:"Enquiry received"}}}},include:{lines:true}});
