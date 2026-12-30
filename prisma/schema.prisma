@@ -75,7 +75,7 @@ model User {
   assignedOrders Order[] @relation("OrderAssignee")
   reservations Reservation[]
   sourcePalletId String? @db.Uuid
-  sourcePallet Product? @relation("PalletDerivedProducts", fields: [sourcePalletId], references: [productId], onDelete: Restrict)
+  sourcePallet Pallet? @relation("PalletDerivedProducts", fields: [sourcePalletId], references: [productId], onDelete: Restrict)
 }
 model Product {
   id          String @id @default(uuid()) @db.Uuid
