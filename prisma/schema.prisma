@@ -73,10 +73,7 @@ model User {
   transactions InventoryTransaction[]
   auditEvents  AuditEvent[]
   assignedOrders Order[] @relation("OrderAssignee")
-  reservations Reservation[]
-  sourcePalletId String? @db.Uuid
-  sourcePallet Pallet? @relation("PalletDerivedProducts", fields: [sourcePalletId], references: [productId], onDelete: Restrict)
-}
+  reservations Reservation[]}
 model Product {
   id          String @id @default(uuid()) @db.Uuid
   code        String @unique
@@ -98,6 +95,8 @@ model Product {
   orderLines  OrderLine[]
   palletContents PalletItem[]
   reservations Reservation[]
+  sourcePalletId String? @db.Uuid
+  sourcePallet Pallet? @relation("PalletDerivedProducts", fields: [sourcePalletId], references: [productId], onDelete: Restrict)
 }
 model Pallet {
   id            String @id @default(uuid()) @db.Uuid
