@@ -37,6 +37,10 @@ enum InventoryKind {
   WRITE_OFF
   ADJUSTMENT
 }
+enum ContactMethod {
+  EMAIL
+  PHONE
+}
 enum OrderStatus {
   DRAFT
   PENDING
@@ -151,7 +155,12 @@ model Order {
   status     OrderStatus @default(DRAFT)
   currency   String @default("CZK")
   totalMinor Int @default(0)
+  contactMethod ContactMethod @default(EMAIL)
+  city       String?
+  postalCode String?
+  responseDueAt DateTime?
   createdAt  DateTime @default(now())
+  history    OrderHistory[]
   customer   Customer @relation(fields: [customerId], references: [id])
   lines      OrderLine[]
 }
@@ -175,4 +184,15 @@ model AuditEvent {
   actor     User @relation(fields: [actorId], references: [id])
   @@index([entity, entityId])
   @@index([createdAt])
+}
+
+model OrderHistory {
+  id        String @id @default(uuid()) @db.Uuid
+  orderId   String @db.Uuid
+  status    OrderStatus
+  note      String?
+  actorId   String? @db.Uuid
+  createdAt DateTime @default(now())
+  order     Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  @@index([orderId, createdAt])
 }
