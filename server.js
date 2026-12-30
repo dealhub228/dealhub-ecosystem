@@ -152,6 +152,9 @@ app.post("/api/admin/reservations",auth,role("OWNER","ADMIN","SALES"),wrap(async
    if(replay)return {reservation:replay,replayed:true};
    const locked=await tx.$queryRaw`SELECT "id" FROM "InventoryBalance" WHERE "productId"=${d.productId}::uuid AND "warehouseId"=${d.warehouseId}::uuid FOR UPDATE`;
    if(!locked.length)throw Object.assign(Error("На выбранном складе нет остатка"),{status:409});
+   // Recheck after acquiring the stock-row lock: a concurrent request with the same key may have committed while this transaction waited.
+   const afterLockReplay=await tx.reservation.findUnique({where:{idempotencyKey:d.idempotencyKey}});
+   if(afterLockReplay)return {reservation:afterLockReplay,replayed:true};
    const now=new Date();
    await tx.reservation.updateMany({where:{productId:d.productId,warehouseId:d.warehouseId,status:"ACTIVE",expiresAt:{lte:now}},data:{status:"EXPIRED"}});
    const balance=await tx.inventoryBalance.findUnique({where:{productId_warehouseId:{productId:d.productId,warehouseId:d.warehouseId}}});
