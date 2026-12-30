@@ -20,7 +20,33 @@ app.get("/api/catalog/products",wrap(async(q,s)=>{const term=String(q.query.q||"
 app.get("/p/:code",(q,s)=>s.sendFile(__dirname+"/product.html"));
 app.get("/api/catalog/products/:code",wrap(async(q,s)=>{const item=await prisma.product.findFirst({where:{code:String(q.params.code).slice(0,80),active:true},include:{balances:{select:{quantity:true}},pallet:{include:{items:true}}}});if(!item)return fail(s,404,"Позиция не найдена");s.json({item:{id:item.id,code:item.code,type:item.type,title:item.title,description:item.description,category:item.category,brand:item.brand,condition:item.condition,priceMinor:item.priceMinor,currency:item.currency,availableQty:item.balances.reduce((n,b)=>n+b.quantity,0),pallet:item.pallet?{palletNumber:item.pallet.palletNumber,manifestKnown:item.pallet.manifestKnown,weightKg:item.pallet.weightKg,location:item.pallet.location,items:item.pallet.items.map(x=>({description:x.description,quantity:x.quantity,known:x.known}))}:null}})}));
 const inquiryLimiter=rateLimit({windowMs:3600000,limit:10,standardHeaders:true,legacyHeaders:false});
-app.post("/api/inquiries",inquiryLimiter,wrap(async(q,s)=>{const v=z.object({name:z.string().trim().min(2).max(120),email:z.string().email().max(190),phone:z.string().max(40).optional().default(""),company:z.string().max(160).optional().default(""),items:z.array(z.object({productId:z.string().uuid(),quantity:qty})).min(1).max(50)}).safeParse(q.body);if(!v.success)return fail(s,400,"Проверьте контактные данные и состав запроса");const d=v.data,ids=[...new Set(d.items.map(x=>x.productId))],products=await prisma.product.findMany({where:{id:{in:ids},active:true}});if(products.length!==ids.length)return fail(s,400,"Одна или несколько позиций больше недоступны");const byId=new Map(products.map(p=>[p.id,p])),lines=d.items.map(x=>({productId:x.productId,quantity:x.quantity,unitPriceMinor:byId.get(x.productId).priceMinor}));const totalMinor=lines.reduce((sum,x)=>sum+x.quantity*x.unitPriceMinor,0);if(!Number.isSafeInteger(totalMinor))return fail(s,400,"Слишком большая сумма запроса");const number="DH-"+new Date().toISOString().slice(0,10).replace(/-/g,"")+"-"+crypto.randomBytes(3).toString("hex").toUpperCase();const order=await prisma.$transaction(async tx=>{let customer;if(d.email){const email=d.email.toLowerCase(),existing=await tx.customer.findUnique({where:{email}});if(existing?.passwordHash&&q.session.customer?.id!==existing.id)throw Object.assign(Error("Для этого email уже существует аккаунт. Войдите в личный кабинет, чтобы отправить запрос."),{status:409});customer=existing||await tx.customer.create({data:{name:d.name,email,phone:d.phone||null,company:d.company||null}})}else customer=await tx.customer.create({data:{name:d.name,phone:d.phone||null,company:d.company||null}});return tx.order.create({data:{number,customerId:customer.id,status:"DRAFT",currency:"CZK",totalMinor,lines:{create:lines}},include:{lines:true}})});s.status(201).json({ok:true,number:order.number,status:order.status,message:"Запрос принят. Мы свяжемся с вами для подтверждения наличия и условий."})}));
+app.post("/api/inquiries",inquiryLimiter,wrap(async(q,s)=>{
+ const v=z.object({requestToken:z.string().uuid(),name:z.string().trim().min(2).max(120),email:z.string().email().max(190),phone:z.string().max(40).optional().default(""),company:z.string().max(160).optional().default(""),items:z.array(z.object({productId:z.string().uuid(),quantity:qty})).min(1).max(50)}).safeParse(q.body);
+ if(!v.success)return fail(s,400,"Проверьте контактные данные и состав запроса");
+ const d=v.data,number="DH-"+new Date().toISOString().slice(0,10).replace(/-/g,"")+"-"+crypto.createHash("sha256").update(d.requestToken).digest("hex").slice(0,12).toUpperCase();
+ const existingOrder=await prisma.order.findUnique({where:{number},include:{lines:true}});
+ if(existingOrder)return s.status(200).json({ok:true,replayed:true,number:existingOrder.number,status:existingOrder.status,message:"Этот запрос уже был принят."});
+ const ids=[...new Set(d.items.map(x=>x.productId))],products=await prisma.product.findMany({where:{id:{in:ids},active:true}});
+ if(products.length!==ids.length)return fail(s,400,"Одна или несколько позиций больше недоступны");
+ const byId=new Map(products.map(p=>[p.id,p])),lines=d.items.map(x=>({productId:x.productId,quantity:x.quantity,unitPriceMinor:byId.get(x.productId).priceMinor}));
+ const totalMinor=lines.reduce((sum,x)=>sum+x.quantity*x.unitPriceMinor,0);
+ if(!Number.isSafeInteger(totalMinor))return fail(s,400,"Слишком большая сумма запроса");
+ try {
+  const order=await prisma.$transaction(async tx=>{
+   const email=d.email.toLowerCase(),existing=await tx.customer.findUnique({where:{email}});
+   if(existing?.passwordHash&&q.session.customer?.id!==existing.id)throw Object.assign(Error("Для этого email уже существует аккаунт. Войдите в личный кабинет, чтобы отправить запрос."),{status:409});
+   const customer=existing||await tx.customer.create({data:{name:d.name,email,phone:d.phone||null,company:d.company||null}});
+   return tx.order.create({data:{number,customerId:customer.id,status:"DRAFT",currency:"CZK",totalMinor,lines:{create:lines}},include:{lines:true}});
+  });
+  return s.status(201).json({ok:true,replayed:false,number:order.number,status:order.status,message:"Запрос принят. Мы свяжемся с вами для подтверждения наличия и условий."});
+ } catch(e) {
+  if(e.code==="P2002") {
+   const duplicate=await prisma.order.findUnique({where:{number}});
+   if(duplicate)return s.status(200).json({ok:true,replayed:true,number:duplicate.number,status:duplicate.status,message:"Этот запрос уже был принят."});
+  }
+  throw e;
+ }
+}));
 
 const customerLimiter=rateLimit({windowMs:900000,limit:10,standardHeaders:true,legacyHeaders:false});
 const customerAuth=(q,s,n)=>q.session.customer?n():fail(s,401,"Войдите в личный кабинет");
