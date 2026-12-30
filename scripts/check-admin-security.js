@@ -19,7 +19,8 @@ const checks=[
  ["audit endpoint is permission-gated",server.includes('app.get("/api/admin/audit",auth,role("OWNER","ADMIN","FINANCE")')],
  ["inventory write-off is transactional and checks available stock",server.includes('app.post("/api/admin/inventory/write-off"')&&server.includes('quantity:{gte:d.quantity}')&&server.includes('"STOCK_WRITTEN_OFF"')],
  ["finance summary is permission-gated",server.includes('app.get("/api/admin/finance/summary",auth,role("OWNER","ADMIN","FINANCE")')],
- ["staff, audit and finance sections exist",html.includes('id="tab-staff"')&&html.includes('id="tab-audit"')&&html.includes('id="tab-finance"')]
+ ["staff, audit and finance sections exist",html.includes('id="tab-staff"')&&html.includes('id="tab-audit"')&&html.includes('id="tab-finance"')],
+ ["finance-only UI avoids forbidden catalog and warehouse requests",admin.includes('const financeOnly=me.role==="FINANCE"')&&admin.includes('if(financeOnly){showTab("finance");return}')&&admin.includes('["overview","products","inventory","customers"]')]
 ];
 const failed=checks.filter(([,ok])=>!ok);
 for(const [name,ok] of checks)console.log((ok?"PASS ":"FAIL ")+name);
