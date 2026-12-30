@@ -36,7 +36,7 @@ app.post("/api/inquiries",inquiryLimiter,wrap(async(q,s)=>{
    const email=d.email?d.email.toLowerCase():null,existing=email?await tx.customer.findUnique({where:{email}}):null;
    if(existing?.passwordHash&&q.session.customer?.id!==existing.id)throw Object.assign(Error("Для этого email уже существует аккаунт. Войдите в личный кабинет, чтобы отправить запрос."),{status:409});
    const customer=existing||await tx.customer.create({data:{name:d.name,email,phone:d.phone||null,company:d.company||null}});
-   return tx.order.create({data:{number,customerId:customer.id,status:"PENDING",currency:"CZK",totalMinor,contactMethod:d.contactMethod,city:d.city||null,postalCode:d.postalCode||null,responseDueAt:new Date(Date.now()+24*60*60*1000),lines:{create:lines,history:{create:{status:"PENDING",note:"Enquiry received"}}}},include:{lines:true}});
+   return tx.order.create({data:{number,customerId:customer.id,status:"PENDING",currency:"CZK",totalMinor,contactMethod:d.contactMethod,city:d.city||null,postalCode:d.postalCode||null,responseDueAt:new Date(Date.now()+24*60*60*1000),lines:{create:lines},history:{create:{status:"PENDING",note:"Enquiry received"}}},include:{lines:true}});
   });
   return s.status(201).json({ok:true,replayed:false,number:order.number,status:order.status,message:"Запрос принят. Мы свяжемся с вами для подтверждения наличия и условий."});
  } catch(e) {
