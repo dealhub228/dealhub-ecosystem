@@ -18,7 +18,7 @@ app.use((q,s,n)=>{
  if(!expected||a.length!==b.length||!crypto.timingSafeEqual(a,b))return fail(s,403,"CSRF-проверка не пройдена. Обновите страницу и повторите действие.");
  n();
 });
-const auth=(q,s,n)=>q.session.user?n():fail(s,401,"Требуется вход администратора");
+const auth=wrap(async(q,s,n)=>{if(!q.session.user)return fail(s,401,"Требуется вход администратора");const u=await prisma.user.findUnique({where:{id:q.session.user.id},select:{id:true,email:true,name:true,role:true,active:true}});if(!u||!u.active){q.session.destroy(()=>{});s.clearCookie("dealhub.sid");return fail(s,401,"Доступ администратора отключён");}q.session.user={id:u.id,email:u.email,name:u.name,role:u.role};n()});
 const role=(...rs)=>(q,s,n)=>q.session.user&&rs.includes(q.session.user.role)?n():fail(s,403,"Недостаточно прав");
 const qty=z.number().int().positive().max(1000000),money=z.number().int().min(0).max(1000000000);
 const input=z.object({type:z.enum(["PALLET","MIXED_PALLET","RETAIL_SKU","WHOLESALE_LOT"]),title:z.string().trim().min(2).max(180),description:z.string().max(5000).optional().default(""),category:z.string().trim().min(2).max(80),brand:z.string().max(100).optional(),condition:z.enum(["NEW","A","B","C","MIXED","UNTESTED"]),ean:z.string().max(32).optional(),priceMinor:money,currency:z.string().length(3).default("CZK"),active:z.boolean().default(false),palletNumber:z.string().max(80).optional(),location:z.string().max(100).optional(),weightKg:z.number().positive().max(10000).optional()});
@@ -94,7 +94,7 @@ app.get("/api/admin/staff",auth,role("OWNER"),wrap(async(q,s)=>{
  s.json({items});
 }));
 app.patch("/api/admin/staff/:id",auth,role("OWNER"),wrap(async(q,s)=>{
- const v=z.object({role:z.enum(["ADMIN","WAREHOUSE","SALES","FINANCE"]),active:z.boolean()}).strict().safeParse(q.body);
+ const v=z.object({role:z.enum(["OWNER","ADMIN","WAREHOUSE","SALES","FINANCE"]),active:z.boolean()}).strict().safeParse(q.body);
  if(!v.success)return fail(s,400,"Некорректная роль или статус сотрудника");
  if(q.params.id===q.session.user.id)return fail(s,400,"Нельзя менять собственную роль или отключать собственный аккаунт");
  const result=await prisma.$transaction(async tx=>{
