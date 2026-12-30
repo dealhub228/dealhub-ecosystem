@@ -74,6 +74,8 @@ model User {
   auditEvents  AuditEvent[]
   assignedOrders Order[] @relation("OrderAssignee")
   reservations Reservation[]
+  sourcePalletId String? @db.Uuid
+  sourcePallet Product? @relation("PalletDerivedProducts", fields: [sourcePalletId], references: [id], onDelete: Restrict)
 }
 model Product {
   id          String @id @default(uuid()) @db.Uuid
@@ -106,6 +108,8 @@ model Pallet {
   manifestStatus ManifestStatus @default(UNKNOWN)
   product       Product @relation(fields: [productId], references: [id], onDelete: Cascade)
   items         PalletItem[]
+  dismantledAt  DateTime?
+  derivedProducts Product[] @relation("PalletDerivedProducts")
 }
 model PalletItem {
   id          String @id @default(uuid()) @db.Uuid
