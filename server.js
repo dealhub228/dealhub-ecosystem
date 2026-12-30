@@ -93,7 +93,7 @@ app.patch("/api/admin/orders/:id/assignee",auth,role("OWNER","ADMIN"),wrap(async
  const result=await prisma.$transaction(async tx=>{
   if(v.data.assignedToId){
    const staff=await tx.user.findFirst({where:{id:v.data.assignedToId,active:true,role:{in:["OWNER","ADMIN","SALES"]}}});
-   if(!staff)return fail(s,404,"Активный менеджер не найден");
+   if(!staff)throw Object.assign(Error("Активный менеджер не найден"),{status:404});
   }
   const order=await tx.order.update({where:{id:q.params.id},data:{assignedToId:v.data.assignedToId},include:{assignedTo:{select:{id:true,name:true,email:true,role:true}}}});
   await audit(tx,q.session.user.id,"INQUIRY_ASSIGNED","Order",order.id,{assignedToId:v.data.assignedToId});
