@@ -16,7 +16,7 @@ const port = 3400 + Math.floor(Math.random() * 500);
 const base = "http://127.0.0.1:" + port;
 const tag = crypto.randomUUID().slice(0, 8);
 let child, cookie;
-const ids = { products: [], customers: [], users: [], warehouses: [] };
+const ids = { products: [], customers: [], users: [], warehouses: [], orders: [] };
 
 function assert(ok, message) { if (!ok) throw new Error(message); }
 async function request(path, method = "GET", body, authenticated = true) {
@@ -89,6 +89,7 @@ async function main() {
   assert(submitted.status === 201 && replay.status === 200 && replay.data.replayed, "Inquiry retry did not replay the original request.");
   const order = await prisma.order.findUnique({ where: { number: submitted.data.number }, include: { lines: true, history: true } });
   assert(order && order.lines.length === 1 && order.history.length === 1 && order.responseDueAt > new Date(), "Reseller inquiry record, line or response SLA is missing.");
+  ids.orders.push(order.id);
   const manager = await prisma.user.create({ data: { email: "manager-" + tag + "@example.invalid", name: "CI Sales Manager", passwordHash: await bcrypt.hash(password, 10), role: "SALES" } });
   ids.users.push(manager.id);
   const assigned = await request("/api/admin/orders/" + order.id + "/assignee", "PATCH", { assignedToId: manager.id });
@@ -108,6 +109,7 @@ async function main() {
   assert(retailSubmitted.status === 201, "Retail buyer inquiry for known-defect SKU failed.");
   const retailOrder = await prisma.order.findUnique({ where: { number: retailSubmitted.data.number }, include: { lines: true } });
   assert(retailOrder && retailOrder.contactMethod === "PHONE" && retailOrder.lines[0].productId === defect.id, "Retail inquiry record or selected SKU is incorrect.");
+  ids.orders.push(retailOrder.id);
   const remaining = await prisma.inventoryBalance.findUnique({ where: { productId_warehouseId: { productId: defect.id, warehouseId: warehouse.id } } });
   assert(remaining.quantity === 2, "Inquiry must not silently reserve or decrement stock before manager confirmation.");
   console.log("DealHub HTTP integration tests passed: last-unit concurrency, release, pallet receipt, verified dismantling lineage, reseller inquiry + manager SLA/assignment/history, retail known-defect inquiry, inquiry idempotency.");
@@ -115,8 +117,7 @@ async function main() {
 main().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => {
   if (child) child.kill("SIGTERM");
   try {
-    const orders = await prisma.order.findMany({ where: { number: { startsWith: "DH-" }, customer: { email: { endsWith: "@" + "example.invalid" } } }, select: { id: true } });
-    const orderIds = orders.map(x => x.id);
+    const orderIds = ids.orders;
     await prisma.orderHistory.deleteMany({ where: { orderId: { in: orderIds } } });
     await prisma.orderLine.deleteMany({ where: { orderId: { in: orderIds } } });
     await prisma.order.deleteMany({ where: { id: { in: orderIds } } });
