@@ -7,9 +7,8 @@ on:
       - main
   push:
     branches:
-      - feature/dealhub-customer-portal
-      - feature/dealhub-cz-storefront
-      - feature/dealhub-ux-optimization
+      - 'feature/**'
+      - main
 
 jobs:
   validate:
