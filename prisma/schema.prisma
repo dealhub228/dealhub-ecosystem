@@ -37,6 +37,21 @@ enum InventoryKind {
   WRITE_OFF
   ADJUSTMENT
 }
+enum ReservationStatus {
+  ACTIVE
+  CONFIRMED
+  RELEASED
+  EXPIRED
+}
+enum ManifestStatus {
+  UNKNOWN
+  PARTIAL
+  VERIFIED
+}
+enum ContactMethod {
+  EMAIL
+  PHONE
+}
 enum OrderStatus {
   DRAFT
   PENDING
@@ -57,7 +72,10 @@ model User {
   createdAt    DateTime @default(now())
   transactions InventoryTransaction[]
   auditEvents  AuditEvent[]
+  assignedOrders Order[] @relation("OrderAssignee")
+  reservations Reservation[]
 }
+
 model Product {
   id          String @id @default(uuid()) @db.Uuid
   code        String @unique
@@ -78,6 +96,9 @@ model Product {
   movements   InventoryTransaction[]
   orderLines  OrderLine[]
   palletContents PalletItem[]
+  reservations Reservation[]
+  sourcePalletId String? @db.Uuid
+  sourcePallet Pallet? @relation("PalletDerivedProducts", fields: [sourcePalletId], references: [productId], onDelete: Restrict)
 }
 model Pallet {
   id            String @id @default(uuid()) @db.Uuid
@@ -85,9 +106,11 @@ model Pallet {
   palletNumber  String @unique
   location      String?
   weightKg      Float?
-  manifestKnown Boolean @default(false)
+  manifestStatus ManifestStatus @default(UNKNOWN)
   product       Product @relation(fields: [productId], references: [id], onDelete: Cascade)
   items         PalletItem[]
+  dismantledAt  DateTime?
+  derivedProducts Product[] @relation("PalletDerivedProducts")
 }
 model PalletItem {
   id          String @id @default(uuid()) @db.Uuid
@@ -108,6 +131,7 @@ model Warehouse {
   createdAt DateTime @default(now())
   balances  InventoryBalance[]
   movements InventoryTransaction[]
+  reservations Reservation[]
 }
 model InventoryBalance {
   id          String @id @default(uuid()) @db.Uuid
@@ -151,7 +175,14 @@ model Order {
   status     OrderStatus @default(DRAFT)
   currency   String @default("CZK")
   totalMinor Int @default(0)
+  contactMethod ContactMethod @default(EMAIL)
+  city       String?
+  postalCode String?
+  responseDueAt DateTime?
+  assignedToId String? @db.Uuid
+  assignedTo User? @relation("OrderAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
   createdAt  DateTime @default(now())
+  history    OrderHistory[]
   customer   Customer @relation(fields: [customerId], references: [id])
   lines      OrderLine[]
 }
@@ -175,4 +206,32 @@ model AuditEvent {
   actor     User @relation(fields: [actorId], references: [id])
   @@index([entity, entityId])
   @@index([createdAt])
+}
+
+model OrderHistory {
+  id        String @id @default(uuid()) @db.Uuid
+  orderId   String @db.Uuid
+  status    OrderStatus
+  note      String?
+  actorId   String? @db.Uuid
+  createdAt DateTime @default(now())
+  order     Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  @@index([orderId, createdAt])
+}
+
+model Reservation {
+  id             String @id @default(uuid()) @db.Uuid
+  idempotencyKey String @unique
+  productId      String @db.Uuid
+  warehouseId    String @db.Uuid
+  quantity       Int
+  status         ReservationStatus @default(ACTIVE)
+  expiresAt      DateTime
+  orderId        String? @db.Uuid
+  actorId        String @db.Uuid
+  createdAt      DateTime @default(now())
+  product        Product @relation(fields: [productId], references: [id])
+  warehouse      Warehouse @relation(fields: [warehouseId], references: [id])
+  actor          User @relation(fields: [actorId], references: [id])
+  @@index([productId, warehouseId, status, expiresAt])
 }

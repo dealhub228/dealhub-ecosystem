@@ -11,7 +11,7 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "node prisma/seed.js",
-    "check": "node --check server.js && node --check app.js && node --check admin.js && node --check prisma/seed.js && node scripts/check-storefront.js"
+    "check": "node --check server.js && node --check app.js && node --check admin.js && node --check product-detail.js && node --check prisma/seed.js && node scripts/check-storefront.js"
   },
   "dependencies": {
     "@prisma/client": "6.19.0",
