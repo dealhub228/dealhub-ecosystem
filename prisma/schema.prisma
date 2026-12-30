@@ -37,6 +37,12 @@ enum InventoryKind {
   WRITE_OFF
   ADJUSTMENT
 }
+enum ReservationStatus {
+  ACTIVE
+  CONFIRMED
+  RELEASED
+  EXPIRED
+}
 enum ManifestStatus {
   UNKNOWN
   PARTIAL
@@ -67,6 +73,7 @@ model User {
   transactions InventoryTransaction[]
   auditEvents  AuditEvent[]
   assignedOrders Order[] @relation("OrderAssignee")
+  reservations Reservation[]
 }
 model Product {
   id          String @id @default(uuid()) @db.Uuid
@@ -88,6 +95,7 @@ model Product {
   movements   InventoryTransaction[]
   orderLines  OrderLine[]
   palletContents PalletItem[]
+  reservations Reservation[]
 }
 model Pallet {
   id            String @id @default(uuid()) @db.Uuid
@@ -118,6 +126,7 @@ model Warehouse {
   createdAt DateTime @default(now())
   balances  InventoryBalance[]
   movements InventoryTransaction[]
+  reservations Reservation[]
 }
 model InventoryBalance {
   id          String @id @default(uuid()) @db.Uuid
@@ -203,4 +212,21 @@ model OrderHistory {
   createdAt DateTime @default(now())
   order     Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
   @@index([orderId, createdAt])
+}
+
+model Reservation {
+  id             String @id @default(uuid()) @db.Uuid
+  idempotencyKey String @unique
+  productId      String @db.Uuid
+  warehouseId    String @db.Uuid
+  quantity       Int
+  status         ReservationStatus @default(ACTIVE)
+  expiresAt      DateTime
+  orderId        String? @db.Uuid
+  actorId        String @db.Uuid
+  createdAt      DateTime @default(now())
+  product        Product @relation(fields: [productId], references: [id])
+  warehouse      Warehouse @relation(fields: [warehouseId], references: [id])
+  actor          User @relation(fields: [actorId], references: [id])
+  @@index([productId, warehouseId, status, expiresAt])
 }
