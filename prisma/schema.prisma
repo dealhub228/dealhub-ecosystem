@@ -73,7 +73,9 @@ model User {
   transactions InventoryTransaction[]
   auditEvents  AuditEvent[]
   assignedOrders Order[] @relation("OrderAssignee")
-  reservations Reservation[]}
+  reservations Reservation[]
+}
+
 model Product {
   id          String @id @default(uuid()) @db.Uuid
   code        String @unique
