@@ -96,4 +96,12 @@ for (const key of ["inquiryTitle", "inquiryIntro", "nameLabel", "emailLabel", "p
   }
 }
 
+
+if (!server.includes("requestToken:z.string().uuid()") || !server.includes("crypto.createHash(\"sha256\")") || !server.includes('findUnique({where:{number}})')) {
+  throw new Error("Inquiry idempotency is missing on the server.");
+}
+if (!app.includes("inquiryRequestToken") || !app.includes("requestToken:inquiryRequestToken")) {
+  throw new Error("The enquiry form does not reuse its idempotency token on retry.");
+}
+
 console.log("DealHub storefront smoke checks passed.");
