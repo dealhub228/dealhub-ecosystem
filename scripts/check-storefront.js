@@ -65,7 +65,7 @@ if (!server.includes('app.get("/p/:code"') || !server.includes('app.get("/api/ca
 if (!detail.includes('"PAL-00001"') || !detail.includes('"SKU-DEMO-00001"') || !detail.includes("DEMO")) {
   throw new Error("Explicit demo pallet and retail detail fixtures are missing.");
 }
-if (!detail.includes("manifestKnown") || !detail.includes("knownCount")) {
+if (!detail.includes("manifestStatus") || !detail.includes("knownCount")) {
   throw new Error("Pallet manifest completeness states are missing.");
 }
 
@@ -127,4 +127,14 @@ if (!server.includes('/api/admin/staff') || !server.includes('/api/admin/orders/
 }
 if (!admin.includes('class="order-assignee"') || !admin.includes('/assignee')) {
   throw new Error("Manager assignment control is missing from the queue.");
+}
+
+if (!server.includes('/api/admin/pallets/:productId/inspection') || !server.includes('/api/admin/pallets/:productId/items') || !server.includes('manifestStatus==="VERIFIED"')) {
+  throw new Error("Pallet inspection workflow or manifest verification guard is missing.");
+}
+if (!server.includes('/api/admin/reservations') || !server.includes('FOR UPDATE') || !server.includes('expiresAt:{gt:now}') || !server.includes('STOCK_RESERVED')) {
+  throw new Error("Atomic reservation, expiry or audit logic is missing.");
+}
+if (!server.includes('/api/admin/reservations/:id/release') || !server.includes('STOCK_RESERVATION_RELEASED')) {
+  throw new Error("Reservation release workflow is missing.");
 }
