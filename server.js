@@ -126,9 +126,9 @@ app.patch("/api/admin/staff/:id",auth,role("OWNER"),wrap(async(q,s)=>{
   const changed=await tx.user.update({where:{id:target.id},data:v.data,select:{id:true,name:true,email:true,role:true,active:true,createdAt:true}});
   await audit(tx,q.session.user.id,"STAFF_UPDATED","User",target.id,{from:{role:target.role,active:target.active},to:v.data});
   return changed;
- });
+ },{isolationLevel:"Serializable"});
  if(!result)return fail(s,404,"Сотрудник не найден");
  s.json({item:result});
 }));
-app.use((e,q,s,n)=>{console.error(e);if(s.headersSent)return n(e);if(e.code==="P2002")return fail(s,409,"Такая запись уже существует");if(e.code==="P2025")return fail(s,404,"Запись не найдена");s.status(e.status||500).json({error:e.status?e.message:"Внутренняя ошибка сервера"})});
+app.use((e,q,s,n)=>{console.error(e);if(s.headersSent)return n(e);if(e.code==="P2034")return fail(s,409,"Параллельное изменение данных. Обновите страницу и повторите операцию.");if(e.code==="P2002")return fail(s,409,"Такая запись уже существует");if(e.code==="P2025")return fail(s,404,"Запись не найдена");s.status(e.status||500).json({error:e.status?e.message:"Внутренняя ошибка сервера"})});
 const port=Number(process.env.PORT||3000);app.listen(port,()=>console.log("DealHub CZ API listening on "+port));
