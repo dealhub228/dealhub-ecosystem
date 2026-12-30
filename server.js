@@ -86,8 +86,9 @@ app.patch("/api/admin/pallets/:productId/inspection",auth,role("OWNER","ADMIN","
  const v=z.object({manifestStatus:z.enum(["UNKNOWN","PARTIAL","VERIFIED"]),location:z.string().max(100).nullable().optional(),weightKg:z.number().positive().max(10000).nullable().optional()}).safeParse(q.body);
  if(!v.success)return fail(s,400,"Некорректные данные проверки палеты");
  const pallet=await prisma.$transaction(async tx=>{
-  const current=await tx.pallet.findUnique({where:{productId:q.params.productId}});
+  const current=await tx.pallet.findUnique({where:{productId:q.params.productId},include:{items:true}});
   if(!current)throw Object.assign(Error("Палета не найдена"),{status:404});
+  if(v.data.manifestStatus==="VERIFIED"&&current.items.some(item=>!item.known||!item.quantity))throw Object.assign(Error("Нельзя подтвердить манифест: есть непроверенные позиции или количество"),{status:409});
   const updated=await tx.pallet.update({where:{id:current.id},data:v.data,include:{items:true}});
   await audit(tx,q.session.user.id,"PALLET_INSPECTION_UPDATED","Pallet",updated.id,{manifestStatus:updated.manifestStatus,location:updated.location,weightKg:updated.weightKg});
   return updated;
