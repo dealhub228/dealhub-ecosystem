@@ -3,12 +3,21 @@ const express=require("express"),session=require("express-session"),PgSession=re
 const {Pool}=require("pg"),helmet=require("helmet"),{rateLimit}=require("express-rate-limit"),bcrypt=require("bcryptjs");
 const {PrismaClient}=require("@prisma/client"),{z}=require("zod"),crypto=require("crypto");
 const app=express(),prisma=new PrismaClient(),pool=new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.PGSSLMODE==="require"?{rejectUnauthorized:false}:undefined});
-const production=process.env.NODE_ENV==="production";app.set("trust proxy",1);app.use(helmet({contentSecurityPolicy:false}));app.use(express.json({limit:"1mb"}));
+const production=process.env.NODE_ENV==="production";app.set("trust proxy",1);app.use(helmet({contentSecurityPolicy:{directives:{defaultSrc:["'self'"],baseUri:["'self'"],fontSrc:["'self'","https://fonts.gstatic.com","data:"],styleSrc:["'self'","https://fonts.googleapis.com","'unsafe-inline'"],imgSrc:["'self'","data:","https:"],scriptSrc:["'self'"],connectSrc:["'self'"],objectSrc:["'none'"],frameAncestors:["'none'"],formAction:["'self'"]}}}));app.use(express.json({limit:"1mb"}));
 app.use(session({store:new PgSession({pool,createTableIfMissing:true,tableName:"user_sessions"}),name:"dealhub.sid",secret:process.env.SESSION_SECRET||(production?(()=>{throw Error("SESSION_SECRET required")})():"local-only-change-me"),resave:false,saveUninitialized:false,cookie:{httpOnly:true,secure:production,sameSite:"lax",maxAge:28800000}}));
 app.use((req,res,next)=>{if(["/server.js","/package.json","/package-lock.json"].includes(req.path)||req.path.startsWith("/prisma/")||req.path.startsWith("/.git/"))return res.sendStatus(404);next()});
 app.use(express.static(__dirname,{index:"index.html",dotfiles:"ignore"}));app.get("/admin",(q,s)=>s.sendFile(__dirname+"/admin.html"));
 const limiter=rateLimit({windowMs:900000,limit:8,standardHeaders:true,legacyHeaders:false}),roles=["OWNER","ADMIN","WAREHOUSE"];
 const fail=(r,n,m)=>r.status(n).json({error:m}),wrap=f=>(q,s,n)=>Promise.resolve(f(q,s,n)).catch(n);
+const safeMethods=new Set(["GET","HEAD","OPTIONS"]);
+app.get("/api/auth/csrf",(q,s)=>{if(!q.session.csrfToken)q.session.csrfToken=crypto.randomBytes(32).toString("hex");s.set("Cache-Control","no-store");s.json({token:q.session.csrfToken})});
+app.use((q,s,n)=>{
+ if(safeMethods.has(q.method)||!(q.path==="/api/auth/login"||q.path==="/api/auth/logout"||q.path.startsWith("/api/admin/")))return n();
+ const supplied=q.get("X-CSRF-Token")||"",expected=q.session.csrfToken||"";
+ const a=Buffer.from(supplied),b=Buffer.from(expected);
+ if(!expected||a.length!==b.length||!crypto.timingSafeEqual(a,b))return fail(s,403,"CSRF-проверка не пройдена. Обновите страницу и повторите действие.");
+ n();
+});
 const auth=(q,s,n)=>q.session.user?n():fail(s,401,"Требуется вход администратора");
 const role=(...rs)=>(q,s,n)=>q.session.user&&rs.includes(q.session.user.role)?n():fail(s,403,"Недостаточно прав");
 const qty=z.number().int().positive().max(1000000),money=z.number().int().min(0).max(1000000000);
