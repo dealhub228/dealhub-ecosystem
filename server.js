@@ -114,21 +114,32 @@ app.post("/api/admin/reservations",auth,role("OWNER","ADMIN","SALES"),wrap(async
  const v=z.object({productId:z.string().uuid(),warehouseId:z.string().uuid(),quantity:qty,idempotencyKey:z.string().uuid(),ttlMinutes:z.number().int().min(1).max(1440).default(60)}).safeParse(q.body);
  if(!v.success)return fail(s,400,"Некорректные данные резерва");
  const d=v.data;
- const result=await prisma.$transaction(async tx=>{
-  const replay=await tx.reservation.findUnique({where:{idempotencyKey:d.idempotencyKey}});
-  if(replay)return {reservation:replay,replayed:true};
-  const locked=await tx.$queryRaw`SELECT "id" FROM "InventoryBalance" WHERE "productId"=${d.productId}::uuid AND "warehouseId"=${d.warehouseId}::uuid FOR UPDATE`;
-  if(!locked.length)throw Object.assign(Error("На выбранном складе нет остатка"),{status:409});
-  const now=new Date();
-  await tx.reservation.updateMany({where:{productId:d.productId,warehouseId:d.warehouseId,status:"ACTIVE",expiresAt:{lte:now}},data:{status:"EXPIRED"}});
-  const balance=await tx.inventoryBalance.findUnique({where:{productId_warehouseId:{productId:d.productId,warehouseId:d.warehouseId}}});
-  const reserved=await tx.reservation.aggregate({where:{productId:d.productId,warehouseId:d.warehouseId,status:"ACTIVE",expiresAt:{gt:now}},_sum:{quantity:true}});
-  const available=balance.quantity-(reserved._sum.quantity||0);
-  if(available<d.quantity)throw Object.assign(Error("Недостаточно свободного остатка для резерва"),{status:409});
-  const reservation=await tx.reservation.create({data:{idempotencyKey:d.idempotencyKey,productId:d.productId,warehouseId:d.warehouseId,quantity:d.quantity,expiresAt:new Date(now.getTime()+d.ttlMinutes*60000),actorId:q.session.user.id}});
-  await audit(tx,q.session.user.id,"STOCK_RESERVED","Reservation",reservation.id,{productId:d.productId,warehouseId:d.warehouseId,quantity:d.quantity,expiresAt:reservation.expiresAt});
-  return {reservation,replayed:false};
- });
+ let result;
+ try {
+  result=await prisma.$transaction(async tx=>{
+   const replay=await tx.reservation.findUnique({where:{idempotencyKey:d.idempotencyKey}});
+   if(replay)return {reservation:replay,replayed:true};
+   const locked=await tx.$queryRaw`SELECT "id" FROM "InventoryBalance" WHERE "productId"=${d.productId}::uuid AND "warehouseId"=${d.warehouseId}::uuid FOR UPDATE`;
+   if(!locked.length)throw Object.assign(Error("На выбранном складе нет остатка"),{status:409});
+   const now=new Date();
+   await tx.reservation.updateMany({where:{productId:d.productId,warehouseId:d.warehouseId,status:"ACTIVE",expiresAt:{lte:now}},data:{status:"EXPIRED"}});
+   const balance=await tx.inventoryBalance.findUnique({where:{productId_warehouseId:{productId:d.productId,warehouseId:d.warehouseId}}});
+   const reserved=await tx.reservation.aggregate({where:{productId:d.productId,warehouseId:d.warehouseId,status:"ACTIVE",expiresAt:{gt:now}},_sum:{quantity:true}});
+   const available=balance.quantity-(reserved._sum.quantity||0);
+   if(available<d.quantity)throw Object.assign(Error("Недостаточно свободного остатка для резерва"),{status:409});
+   const reservation=await tx.reservation.create({data:{idempotencyKey:d.idempotencyKey,productId:d.productId,warehouseId:d.warehouseId,quantity:d.quantity,expiresAt:new Date(now.getTime()+d.ttlMinutes*60000),actorId:q.session.user.id}});
+   await audit(tx,q.session.user.id,"STOCK_RESERVED","Reservation",reservation.id,{productId:d.productId,warehouseId:d.warehouseId,quantity:d.quantity,expiresAt:reservation.expiresAt});
+   return {reservation,replayed:false};
+  });
+ } catch(e) {
+  // Two simultaneous retries can both pass the initial lookup. The unique key
+  // is the final idempotency guard; replay the winner after the losing tx rolls back.
+  if(e.code==="P2002") {
+   const replay=await prisma.reservation.findUnique({where:{idempotencyKey:d.idempotencyKey}});
+   if(replay)result={reservation:replay,replayed:true};
+   else throw e;
+  } else throw e;
+ }
  s.status(result.replayed?200:201).json({ok:true,...result});
 }));
 app.patch("/api/admin/reservations/:id/release",auth,role("OWNER","ADMIN","SALES"),wrap(async(q,s)=>{
