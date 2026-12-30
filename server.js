@@ -84,6 +84,24 @@ app.patch("/api/admin/orders/:id/status",auth,role("OWNER","ADMIN","SALES","FINA
  if(!result)return fail(s,404,"Заказ не найден");
  s.json({item:result});
 }));
+
+app.get("/api/admin/finance/summary",auth,role("OWNER","ADMIN","FINANCE"),wrap(async(q,s)=>{
+ const groups=await prisma.order.groupBy({by:["status"],_count:{_all:true},_sum:{totalMinor:true}});
+ s.json({items:groups.map(x=>({status:x.status,count:x._count._all,totalMinor:x._sum.totalMinor||0}))});
+}));
+app.post("/api/admin/inventory/write-off",auth,role("OWNER","ADMIN","WAREHOUSE"),wrap(async(q,s)=>{
+ const v=z.object({productId:z.string().uuid(),warehouseId:z.string().uuid(),quantity:qty,reason:z.string().trim().min(3).max(300)}).safeParse(q.body);
+ if(!v.success)return fail(s,400,"Проверьте товар, склад, количество и основание");
+ const d=v.data;
+ const result=await prisma.$transaction(async tx=>{
+  const changed=await tx.inventoryBalance.updateMany({where:{productId:d.productId,warehouseId:d.warehouseId,quantity:{gte:d.quantity}},data:{quantity:{decrement:d.quantity}}});
+  if(changed.count!==1)throw Object.assign(Error("Недостаточно остатка для списания"),{status:409});
+  const movement=await tx.inventoryTransaction.create({data:{productId:d.productId,warehouseId:d.warehouseId,quantityDelta:-d.quantity,kind:"WRITE_OFF",reason:d.reason,actorId:q.session.user.id}});
+  await audit(tx,q.session.user.id,"STOCK_WRITTEN_OFF","InventoryTransaction",movement.id,{quantity:d.quantity,reason:d.reason});
+  return movement;
+ });
+ s.status(201).json({ok:true,movement:result});
+}));
 app.get("/api/admin/audit",auth,role("OWNER","ADMIN","FINANCE"),wrap(async(q,s)=>{
  const take=Math.min(Math.max(Number(q.query.take)||50,1),100);
  const items=await prisma.auditEvent.findMany({include:{actor:{select:{id:true,name:true,email:true,role:true}}},orderBy:{createdAt:"desc"},take});
