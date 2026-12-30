@@ -69,4 +69,24 @@ if (!detail.includes("manifestKnown") || !detail.includes("knownCount")) {
   throw new Error("Pallet manifest completeness states are missing.");
 }
 
+
+const requiredFilterHooks = [
+  '$("#stockFilter").addEventListener("change",renderProducts)',
+  '$("#priceMax").addEventListener("input",renderProducts)',
+  '$("#clearFilters").addEventListener("click"'
+];
+const missingFilterHooks = requiredFilterHooks.filter((hook) => !app.includes(hook));
+if (missingFilterHooks.length) {
+  throw new Error(`Catalogue filters are not wired: ${missingFilterHooks.join(", ")}`);
+}
+if (!html.includes('href="#pallets" id="viewAllPallets"')) {
+  throw new Error("The all-pallets CTA must target the pallet catalogue.");
+}
+if (html.includes("info@dealhub.cz") || html.includes("business@dealhub.cz")) {
+  throw new Error("Unverified email addresses remain in the storefront.");
+}
+if (!detail.includes('localStorage.setItem("dh-language"') || !detail.includes('localStorage.setItem("dh-cart"')) {
+  throw new Error("Detail page language or cart integration is missing.");
+}
+
 console.log("DealHub storefront smoke checks passed.");
