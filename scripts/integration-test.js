@@ -100,6 +100,13 @@ main().catch(error => { console.error(error); process.exitCode = 1; }).finally(a
     await prisma.order.deleteMany({ where: { id: { in: orderIds } } });
     await prisma.customer.deleteMany({ where: { email: { endsWith: "@" + "example.invalid" } } });
     for (const productId of ids.products) {
+      const derived = await prisma.product.findMany({ where: { sourcePalletId: productId }, select: { id: true } });
+      const derivedIds = derived.map(x => x.id);
+      if (derivedIds.length) {
+        await prisma.inventoryTransaction.deleteMany({ where: { productId: { in: derivedIds } } });
+        await prisma.inventoryBalance.deleteMany({ where: { productId: { in: derivedIds } } });
+        await prisma.product.deleteMany({ where: { id: { in: derivedIds } } });
+      }
       await prisma.reservation.deleteMany({ where: { productId } });
       await prisma.inventoryTransaction.deleteMany({ where: { productId } });
       await prisma.inventoryBalance.deleteMany({ where: { productId } });
