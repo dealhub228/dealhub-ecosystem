@@ -45,3 +45,8 @@ jobs:
         run: npx prisma migrate deploy
       - name: Check JavaScript and storefront assertions
         run: npm run check
+      - name: Run disposable PostgreSQL HTTP integration tests
+        env:
+          DEALHUB_INTEGRATION_TESTS: "1"
+          SESSION_SECRET: "ci-only-disposable-session-secret"
+        run: node scripts/integration-test.js
