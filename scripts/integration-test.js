@@ -38,7 +38,7 @@ async function main() {
   ids.users.push(user.id);
   const warehouse = await prisma.warehouse.create({ data: { code: "CI-" + tag, name: "Disposable CI Warehouse" } });
   ids.warehouses.push(warehouse.id);
-  child = spawn(process.execPath, ["server.js"], { env: { ...process.env, PORT: String(port), SESSION_SECRET: crypto.randomUUID(), NODE_ENV: "test" }, stdio: "ignore" });
+  child = spawn(process.execPath, ["server.js"], { env: { ...process.env, PORT: String(port), SESSION_SECRET: crypto.randomUUID(), NODE_ENV: "test", ADMIN_EMAIL: "bootstrap-" + tag + "@example.invalid", ADMIN_PASSWORD: "CI-Only-" + crypto.randomUUID() + "-Aa9!", ADMIN_NAME: "CI Bootstrap Owner" }, stdio: "ignore" });
   await waitForServer();
   const login = await request("/api/auth/login", "POST", { email: user.email, password }, false);
   assert(login.status === 200, "Admin login failed.");
