@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#081321"><title>DealHub CZ — detail položky</title>
+<link rel="icon" href="/assets/favicon.svg"><link rel="stylesheet" href="/styles.css">
+<style>
+.detail-shell{max-width:980px;margin:36px auto;padding:0 18px}.detail-card{background:#fff;border:1px solid #e4e8ed;border-radius:14px;overflow:hidden;display:grid;grid-template-columns: minmax(0,1fr) minmax(0,1fr)}.detail-visual{min-height:360px;background:linear-gradient(135deg,#dce5eb,#aabac6);display:grid;place-items:center;position:relative}.detail-symbol{font-size:120px;color:#213b52}.detail-content{padding:30px}.detail-code{font-size:12px;color:#7a8794;letter-spacing:1px}.detail-content h1{font-size:30px;margin:10px 0}.detail-desc{color:#667483;line-height:1.6}.detail-status{display:inline-block;padding:6px 9px;border-radius:5px;background:#fff0d9;color:#9a5200;font-size:11px;font-weight:800}.detail-price{font-size:23px;font-weight:900;color:#d66b00;margin:20px 0}.detail-facts{display:grid;gap:10px;margin:20px 0;padding:16px;background:#f5f7f8;border-radius:9px}.detail-facts div{display:flex;justify-content:space-between;gap:12px;font-size:12px}.detail-actions{display:flex;flex-wrap:wrap;gap:10px}.detail-actions button,.detail-actions a{border:0;border-radius:7px;padding:12px 16px;font-weight:800;cursor:pointer;text-decoration:none}.detail-primary{background:#f59a23;color:#17202b}.detail-secondary{background:#eef1f4;color:#17202b}.detail-manifest{margin-top:22px}.detail-manifest li{padding:8px 0;border-bottom:1px solid #e8ebef;font-size:12px}.detail-demo{margin:0 0 16px;padding:12px 14px;border:1px solid #e8a23b;background:#fff7e9;color:#75420c;border-radius:8px;font-size:12px}.detail-notice{margin-top:16px;color:#6b7785;font-size:11px;line-height:1.5}
+@media(max-width:680px){.detail-shell{margin:18px auto}.detail-card{grid-template-columns:1fr}.detail-visual{min-height:210px}.detail-symbol{font-size:82px}.detail-content{padding:20px}.detail-content h1{font-size:24px}}
+</style>
+<script src="/product-detail.js" defer></script>
+</head>
+<body>
+<header class="header"><div class="container header-inner"><a class="brand" href="/#products"><span class="brand-mark">◇</span><span class="brand-name">DealHub<span>CZ</span><small>PALLETS · WHOLESALE · RETAIL</small></span></a><div class="header-actions"><label for="detailLanguage" class="sr-only">Language</label><select id="detailLanguage" aria-label="Language"><option value="cs">CZ</option><option value="ru">RU</option><option value="en">EN</option></select><a class="icon-btn" href="/#products">← <span id="backLabel">Zpět do katalogu</span></a></div></div></header>
+<main class="detail-shell"><div id="detailRoot" aria-live="polite"><p>Načítání položky…</p></div></main>
+<footer><div class="container footer-bottom"><span>© <span id="year"></span> DealHub CZ</span><span id="footerNote">Před odesláním poptávky ověříme dostupnost a podmínky.</span></div></footer>
+</body></html>

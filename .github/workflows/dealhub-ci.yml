@@ -1,0 +1,52 @@
+name: DealHub CI
+
+on:
+  pull_request:
+    branches:
+      - feature/dealhub-cz-storefront
+      - main
+  push:
+    branches:
+      - 'feature/**'
+      - 'test/**'
+      - 'release/**'
+      - main
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: dealhub_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d dealhub_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:password@localhost:5432/dealhub_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - name: Validate Prisma schema
+        run: npx prisma validate
+      - name: Generate Prisma client
+        run: npx prisma generate
+      - name: Apply migrations to disposable PostgreSQL
+        run: npx prisma migrate deploy
+      - name: Check JavaScript and storefront assertions
+        run: npm run check
+      - name: Run disposable PostgreSQL HTTP integration tests
+        env:
+          DEALHUB_INTEGRATION_TESTS: "1"
+          SESSION_SECRET: "ci-only-disposable-session-secret"
+        run: node scripts/integration-test.js

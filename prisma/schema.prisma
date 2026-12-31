@@ -1,0 +1,237 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url = env("DATABASE_URL")
+}
+enum UserRole {
+  OWNER
+  ADMIN
+  WAREHOUSE
+  SALES
+  FINANCE
+}
+enum ProductType {
+  PALLET
+  MIXED_PALLET
+  RETAIL_SKU
+  WHOLESALE_LOT
+}
+enum ConditionGrade {
+  NEW
+  A
+  B
+  C
+  MIXED
+  UNTESTED
+}
+enum InventoryKind {
+  RECEIPT
+  TRANSFER_OUT
+  TRANSFER_IN
+  RESERVATION
+  RELEASE
+  SALE
+  RETURN
+  WRITE_OFF
+  ADJUSTMENT
+}
+enum ReservationStatus {
+  ACTIVE
+  CONFIRMED
+  RELEASED
+  EXPIRED
+}
+enum ManifestStatus {
+  UNKNOWN
+  PARTIAL
+  VERIFIED
+}
+enum ContactMethod {
+  EMAIL
+  PHONE
+}
+enum OrderStatus {
+  DRAFT
+  PENDING
+  PAID
+  PROCESSING
+  SHIPPED
+  COMPLETED
+  CANCELLED
+  REFUNDED
+}
+model User {
+  id           String @id @default(uuid()) @db.Uuid
+  email        String @unique
+  name         String
+  passwordHash String
+  role         UserRole @default(WAREHOUSE)
+  active       Boolean @default(true)
+  createdAt    DateTime @default(now())
+  transactions InventoryTransaction[]
+  auditEvents  AuditEvent[]
+  assignedOrders Order[] @relation("OrderAssignee")
+  reservations Reservation[]
+}
+
+model Product {
+  id          String @id @default(uuid()) @db.Uuid
+  code        String @unique
+  type        ProductType
+  title       String
+  description String @default("")
+  category    String
+  brand       String?
+  condition   ConditionGrade
+  ean         String? @unique
+  priceMinor  Int @default(0)
+  currency    String @default("CZK")
+  active      Boolean @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  pallet      Pallet?
+  balances    InventoryBalance[]
+  movements   InventoryTransaction[]
+  orderLines  OrderLine[]
+  palletContents PalletItem[]
+  reservations Reservation[]
+  sourcePalletId String? @db.Uuid
+  sourcePallet Pallet? @relation("PalletDerivedProducts", fields: [sourcePalletId], references: [productId], onDelete: Restrict)
+}
+model Pallet {
+  id            String @id @default(uuid()) @db.Uuid
+  productId     String @unique @db.Uuid
+  palletNumber  String @unique
+  location      String?
+  weightKg      Float?
+  manifestStatus ManifestStatus @default(UNKNOWN)
+  product       Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  items         PalletItem[]
+  dismantledAt  DateTime?
+  derivedProducts Product[] @relation("PalletDerivedProducts")
+}
+model PalletItem {
+  id          String @id @default(uuid()) @db.Uuid
+  palletId    String @db.Uuid
+  productId   String? @db.Uuid
+  description String
+  quantity    Int?
+  known       Boolean @default(false)
+  pallet      Pallet @relation(fields: [palletId], references: [id], onDelete: Cascade)
+  product     Product? @relation(fields: [productId], references: [id])
+}
+model Warehouse {
+  id        String @id @default(uuid()) @db.Uuid
+  code      String @unique
+  name      String
+  address   String?
+  active    Boolean @default(true)
+  createdAt DateTime @default(now())
+  balances  InventoryBalance[]
+  movements InventoryTransaction[]
+  reservations Reservation[]
+}
+model InventoryBalance {
+  id          String @id @default(uuid()) @db.Uuid
+  productId   String @db.Uuid
+  warehouseId String @db.Uuid
+  quantity    Int @default(0)
+  updatedAt   DateTime @updatedAt
+  product     Product @relation(fields: [productId], references: [id])
+  warehouse   Warehouse @relation(fields: [warehouseId], references: [id])
+  @@unique([productId, warehouseId])
+}
+model InventoryTransaction {
+  id            String @id @default(uuid()) @db.Uuid
+  productId     String @db.Uuid
+  warehouseId   String @db.Uuid
+  quantityDelta Int
+  kind          InventoryKind
+  reason        String
+  transferId    String? @db.Uuid
+  actorId       String @db.Uuid
+  createdAt     DateTime @default(now())
+  product       Product @relation(fields: [productId], references: [id])
+  warehouse     Warehouse @relation(fields: [warehouseId], references: [id])
+  actor         User @relation(fields: [actorId], references: [id])
+}
+model Customer {
+  id        String @id @default(uuid()) @db.Uuid
+  email     String? @unique
+  name      String
+  phone     String?
+  company   String?
+  ico       String?
+  passwordHash String?
+  createdAt DateTime @default(now())
+  orders    Order[]
+}
+model Order {
+  id         String @id @default(uuid()) @db.Uuid
+  number     String @unique
+  customerId String @db.Uuid
+  status     OrderStatus @default(DRAFT)
+  currency   String @default("CZK")
+  totalMinor Int @default(0)
+  contactMethod ContactMethod @default(EMAIL)
+  city       String?
+  postalCode String?
+  responseDueAt DateTime?
+  assignedToId String? @db.Uuid
+  assignedTo User? @relation("OrderAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  createdAt  DateTime @default(now())
+  history    OrderHistory[]
+  customer   Customer @relation(fields: [customerId], references: [id])
+  lines      OrderLine[]
+}
+model OrderLine {
+  id             String @id @default(uuid()) @db.Uuid
+  orderId        String @db.Uuid
+  productId      String @db.Uuid
+  quantity       Int
+  unitPriceMinor Int
+  order          Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product        Product @relation(fields: [productId], references: [id])
+}
+model AuditEvent {
+  id        String @id @default(uuid()) @db.Uuid
+  actorId   String @db.Uuid
+  action    String
+  entity    String
+  entityId  String
+  details   Json
+  createdAt DateTime @default(now())
+  actor     User @relation(fields: [actorId], references: [id])
+  @@index([entity, entityId])
+  @@index([createdAt])
+}
+
+model OrderHistory {
+  id        String @id @default(uuid()) @db.Uuid
+  orderId   String @db.Uuid
+  status    OrderStatus
+  note      String?
+  actorId   String? @db.Uuid
+  createdAt DateTime @default(now())
+  order     Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  @@index([orderId, createdAt])
+}
+
+model Reservation {
+  id             String @id @default(uuid()) @db.Uuid
+  idempotencyKey String @unique
+  productId      String @db.Uuid
+  warehouseId    String @db.Uuid
+  quantity       Int
+  status         ReservationStatus @default(ACTIVE)
+  expiresAt      DateTime
+  orderId        String? @db.Uuid
+  actorId        String @db.Uuid
+  createdAt      DateTime @default(now())
+  product        Product @relation(fields: [productId], references: [id])
+  warehouse      Warehouse @relation(fields: [warehouseId], references: [id])
+  actor          User @relation(fields: [actorId], references: [id])
+  @@index([productId, warehouseId, status, expiresAt])
+}
