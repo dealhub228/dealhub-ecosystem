@@ -15,12 +15,13 @@ app.use((req,res,next)=>{
  const parts=pathname.split("/").filter(Boolean);
  if(parts.some(part=>part==="."||part===".."))return res.sendStatus(404);
  const first=parts[0]||"";
+ const isHome=parts.length===0;
  const isApi=first==="api";
  const isAsset=first==="assets";
  const isPublicFile=parts.length===1&&publicRootFiles.has(first);
  const isAdminRoute=parts.length===1&&first==="admin";
  const isProductRoute=parts.length===2&&first==="p";
- if(isApi||isAsset||isPublicFile||isAdminRoute||isProductRoute)return next();
+ if(isHome||isApi||isAsset||isPublicFile||isAdminRoute||isProductRoute)return next();
  return res.sendStatus(404);
 });
 app.use(express.static(__dirname,{index:"index.html",dotfiles:"ignore",maxAge:production?"1d":0,etag:true,lastModified:true}));
