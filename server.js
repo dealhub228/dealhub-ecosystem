@@ -11,7 +11,7 @@ const publicRootFiles=new Set(["index.html","styles.css","app.js","admin.html","
 app.use((req,res,next)=>{
  let pathname;
  try{pathname=decodeURIComponent(req.path)}catch{return res.sendStatus(400)}
- pathname=pathname.replace(/\\\\/g,"/");
+ if(pathname.includes(String.fromCharCode(92)))return res.sendStatus(404);
  const parts=pathname.split("/").filter(Boolean);
  if(parts.some(part=>part==="."||part===".."))return res.sendStatus(404);
  const first=parts[0]||"";
