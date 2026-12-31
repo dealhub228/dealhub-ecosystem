@@ -210,4 +210,18 @@ app.patch("/api/admin/orders/:id/assignee",auth,role("OWNER","ADMIN"),wrap(async
 app.patch("/api/admin/orders/:id/status",auth,role("OWNER","ADMIN","SALES"),wrap(async(q,s)=>{const v=z.object({status:z.enum(["PENDING","PROCESSING","COMPLETED","CANCELLED"]),note:z.string().max(500).optional().default("")}).safeParse(q.body);if(!v.success)return fail(s,400,"Некорректный статус");const result=await prisma.$transaction(async tx=>{const order=await tx.order.update({where:{id:q.params.id},data:{status:v.data.status}});await tx.orderHistory.create({data:{orderId:order.id,status:v.data.status,note:v.data.note||null,actorId:q.session.user.id}});await audit(tx,q.session.user.id,"INQUIRY_STATUS_CHANGED","Order",order.id,{status:v.data.status});return order});s.json({item:result})}));
 app.get("/api/admin/customers",auth,role(...roles,"SALES"),wrap(async(q,s)=>s.json({items:await prisma.customer.findMany({select:{id:true,name:true,email:true,phone:true,company:true,ico:true,createdAt:true},orderBy:{createdAt:"desc"},take:200})})));
 app.use((e,q,s,n)=>{console.error(e);if(s.headersSent)return n(e);if(e.code==="P2002")return fail(s,409,"Такая запись уже существует");if(e.code==="P2025")return fail(s,404,"Запись не найдена");s.status(e.status||500).json({error:e.status?e.message:"Внутренняя ошибка сервера"})});
-const port=Number(process.env.PORT||3000);app.listen(port,()=>console.log("DealHub CZ API listening on "+port));
+async function bootstrapOwner(){
+ const email=String(process.env.ADMIN_EMAIL||"").trim().toLowerCase(),password=process.env.ADMIN_PASSWORD,name=process.env.ADMIN_NAME||"DealHub Owner";
+ if(!email||!password||password.length<14)throw Error("ADMIN_EMAIL and ADMIN_PASSWORD (minimum 14 characters) are required");
+ const existing=await prisma.user.findUnique({where:{email}});
+ if(existing){
+  await prisma.user.update({where:{email},data:{name,role:"OWNER",active:true}});
+ }else{
+  await prisma.user.create({data:{email,name,passwordHash:await bcrypt.hash(password,12),role:"OWNER",active:true}});
+ }
+ await prisma.warehouse.upsert({where:{code:"PALLET"},update:{name:"Палетный склад"},create:{code:"PALLET",name:"Палетный склад"}});
+ await prisma.warehouse.upsert({where:{code:"RETAIL"},update:{name:"Розничный склад"},create:{code:"RETAIL",name:"Розничный склад"}});
+ console.log("DealHub CZ owner and warehouses are ready.");
+}
+const port=Number(process.env.PORT||3000);
+bootstrapOwner().then(()=>app.listen(port,()=>console.log("DealHub CZ API listening on "+port))).catch(e=>{console.error("DealHub CZ startup failed:",e);process.exit(1)});
