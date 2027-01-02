@@ -15,8 +15,6 @@ on:
 jobs:
   validate:
     runs-on: ubuntu-latest
-    env:
-      LOCKFILE_PRESENT: ${{ hashFiles('package-lock.json') != '' }}
     services:
       postgres:
         image: postgres:16
