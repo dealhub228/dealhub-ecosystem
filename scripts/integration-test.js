@@ -61,6 +61,8 @@ async function main() {
   await waitForServer();
   const homeResponse=await fetch(base+"/");
   assert(homeResponse.status===200 && (await homeResponse.text()).includes("DealHub"),"Public storefront home page must remain accessible.");
+  const heroVideoResponse=await fetch(base+"/dealhub-cz-hero-web.mp4",{method:"HEAD"});
+  assert(heroVideoResponse.status===200 && /video\/mp4/i.test(heroVideoResponse.headers.get("content-type")||""),"The configured storefront hero video must remain publicly accessible.");
   for(const path of ["/server.js","/%73erver.js","/render.yaml","/prisma/schema.prisma","/node_modules/express/package.json"]){
     const response=await fetch(base+path);
     assert(response.status===404,"Private project file was exposed at "+path);
