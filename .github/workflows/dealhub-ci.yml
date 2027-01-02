@@ -37,6 +37,18 @@ jobs:
         with:
           node-version: 20
       - run: npm install
+      - name: Prepare semver-safe dependency updates
+        run: npm install --save-exact --package-lock-only express-rate-limit@8.7.6 zod@4.6.7
+      - name: Install patched dependency tree
+        run: npm install
+      - name: Upload dependency patch preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: dealhub-dependency-patch-preview
+          path: |
+            package.json
+            package-lock.json
+          if-no-files-found: error
       - name: Report dependency audit (non-blocking)
         run: |
           npm audit --json > /tmp/dealhub-npm-audit.json || true
