@@ -31,7 +31,6 @@ jobs:
           --health-retries 10
     env:
       DATABASE_URL: postgresql://postgres:password@localhost:5432/dealhub_test
-      LOCKFILE_PRESENT: ${{ hashFiles('package-lock.json') != '' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -40,14 +39,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Detect lockfile
+        id: detect_lockfile
+        run: |
+          if [ -f package-lock.json ]; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "present=false" >> "$GITHUB_OUTPUT"; fi
       - name: Install locked dependencies
-        if: env.LOCKFILE_PRESENT == 'true'
+        if: steps.detect_lockfile.outputs.present == 'true'
         run: npm ci
       - name: Bootstrap semver-safe dependencies and lockfile
-        if: env.LOCKFILE_PRESENT != 'true'
+        if: steps.detect_lockfile.outputs.present == 'false'
         run: npm install --save-exact express-rate-limit@8.7.6 zod@4.6.7
       - name: Verify reproducible lockfile install
-        if: env.LOCKFILE_PRESENT != 'true'
+        if: steps.detect_lockfile.outputs.present == 'false'
         run: npm ci
       - name: Upload dependency patch preview
         uses: actions/upload-artifact@v4
