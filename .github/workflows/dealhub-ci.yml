@@ -15,6 +15,8 @@ on:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    env:
+      LOCKFILE_PRESENT: ${{ hashFiles('package-lock.json') != '' }}
     services:
       postgres:
         image: postgres:16
@@ -31,16 +33,24 @@ jobs:
           --health-retries 10
     env:
       DATABASE_URL: postgresql://postgres:password@localhost:5432/dealhub_test
+      LOCKFILE_PRESENT: ${{ hashFiles('package-lock.json') != '' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: npm install
-      - name: Prepare semver-safe dependency updates
-        run: npm install --save-exact --package-lock-only express-rate-limit@8.7.6 zod@4.6.7
-      - name: Install patched dependency tree
-        run: npm install
+      - name: Install locked dependencies
+        if: env.LOCKFILE_PRESENT == 'true'
+        run: npm ci
+      - name: Bootstrap semver-safe dependencies and lockfile
+        if: env.LOCKFILE_PRESENT != 'true'
+        run: npm install --save-exact express-rate-limit@8.7.6 zod@4.6.7
+      - name: Verify reproducible lockfile install
+        if: env.LOCKFILE_PRESENT != 'true'
+        run: npm ci
       - name: Upload dependency patch preview
         uses: actions/upload-artifact@v4
         with:
@@ -66,3 +76,40 @@ jobs:
           DEALHUB_INTEGRATION_TESTS: "1"
           SESSION_SECRET: "ci-only-disposable-session-secret"
         run: node scripts/integration-test.js
+
+  commit_dependency_patch:
+    needs: validate
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 16 && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: dealhub-dependency-patch-preview
+          path: /tmp/dealhub-deps
+      - name: Ensure PR head has not moved
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+      - name: Commit semver-safe dependency updates and lockfile
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_BRANCH: ${{ github.head_ref }}
+        run: |
+          cp /tmp/dealhub-deps/package.json package.json
+          cp /tmp/dealhub-deps/package-lock.json package-lock.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          if git diff --cached --quiet; then
+            echo "Dependency files already match the generated preview."
+            exit 0
+          fi
+          git commit -m "Pin safe dependencies and add npm lockfile"
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" push origin "HEAD:$HEAD_BRANCH"
