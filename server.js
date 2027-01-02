@@ -15,7 +15,7 @@ app.use((q,s,n)=>{
  n();
 });
 // Serve only known public storefront entry points; never expose the project root.
-const publicRootFiles=new Set(["index.html","styles.css","app.js","admin.html","admin.css","admin.js","product.html","product-detail.js","product-detail.css"]);
+const publicRootFiles=new Set(["index.html","styles.css","app.js","admin.html","admin.css","admin.js","product.html","product-detail.js","product-detail.css","dealhub-cz-hero-web.mp4"]);
 app.use((req,res,next)=>{
  let pathname;
  try{pathname=decodeURIComponent(req.path)}catch{return res.sendStatus(400)}
