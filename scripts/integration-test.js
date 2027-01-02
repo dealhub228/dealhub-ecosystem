@@ -40,6 +40,12 @@ async function main() {
   ids.warehouses.push(warehouse.id);
   child = spawn(process.execPath, ["server.js"], { env: { ...process.env, PORT: String(port), SESSION_SECRET: crypto.randomUUID(), NODE_ENV: "test", ADMIN_EMAIL: "bootstrap-" + tag + "@example.invalid", ADMIN_PASSWORD: "CI-Only-" + crypto.randomUUID() + "-Aa9!", ADMIN_NAME: "CI Bootstrap Owner" }, stdio: "ignore" });
   await waitForServer();
+  const homeResponse=await fetch(base+"/");
+  assert(homeResponse.status===200 && (await homeResponse.text()).includes("DealHub"),"Public storefront home page must remain accessible.");
+  for(const path of ["/server.js","/%73erver.js","/render.yaml","/prisma/schema.prisma","/node_modules/express/package.json"]){
+    const response=await fetch(base+path);
+    assert(response.status===404,"Private project file was exposed at "+path);
+  }
   const login = await request("/api/auth/login", "POST", { email: user.email, password }, false);
   assert(login.status === 200, "Admin login failed.");
   cookie = child ? undefined : undefined;
