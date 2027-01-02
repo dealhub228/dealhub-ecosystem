@@ -21,7 +21,8 @@ const ids = { products: [], customers: [], users: [], warehouses: [], orders: []
 function assert(ok, message) { if (!ok) throw new Error(message); }
 let csrfToken;
 async function ensureCsrf() {
-  const response = await fetch(base + "/api/auth/csrf");
+  const headers = cookie ? { cookie } : {};
+  const response = await fetch(base + "/api/auth/csrf", { headers });
   const data = await response.json();
   const setCookie = response.headers.get("set-cookie");
   if (setCookie) cookie = setCookie.split(";")[0];
