@@ -133,7 +133,29 @@ async function main() {
   ids.orders.push(retailOrder.id);
   const remaining = await prisma.inventoryBalance.findUnique({ where: { productId_warehouseId: { productId: defect.id, warehouseId: warehouse.id } } });
   assert(remaining.quantity === 2, "Inquiry must not silently reserve or decrement stock before manager confirmation.");
-  console.log("DealHub HTTP integration tests passed: last-unit concurrency, release, pallet receipt, verified dismantling lineage, reseller inquiry + manager SLA/assignment/history, retail known-defect inquiry, inquiry idempotency.");
+
+  await prisma.user.update({ where: { id: user.id }, data: { role: "WAREHOUSE" } });
+  const deniedProductWrite = await request("/api/admin/products", "POST", { type: "RETAIL_SKU", title: "Role guard test", category: "CI", condition: "A", priceMinor: 1, currency: "CZK", active: false });
+  assert(deniedProductWrite.status === 403, "A downgraded WAREHOUSE account must not retain product write access.");
+  await prisma.user.update({ where: { id: user.id }, data: { active: false } });
+  const inactiveAdmin = await request("/api/auth/me");
+  assert(inactiveAdmin.status === 401, "An inactive administrator must lose access immediately.");
+
+  const customerEmail = "customer-" + tag + "@example.invalid";
+  const customerPassword = "CustomerOnly-" + crypto.randomUUID() + "-Aa9!";
+  await prisma.customer.create({ data: { email: customerEmail, name: "CI Customer", passwordHash: await bcrypt.hash(customerPassword, 10) } });
+  const customerMissingCsrf = await fetch(base + "/api/customer/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: customerEmail, password: customerPassword }) });
+  assert(customerMissingCsrf.status === 403, "Customer login must reject a request without a CSRF token.");
+  const customerLogin = await request("/api/customer/login", "POST", { email: customerEmail, password: customerPassword });
+  assert(customerLogin.status === 200, "Customer login with a valid CSRF token failed.");
+  const customerMe = await request("/api/customer/me");
+  assert(customerMe.status === 200 && customerMe.data.customer.email === customerEmail, "Customer session was not established.");
+  const customerLogout = await request("/api/customer/logout", "POST", {});
+  assert(customerLogout.status === 200, "Customer logout with CSRF protection failed.");
+  const customerAfterLogout = await request("/api/customer/me");
+  assert(customerAfterLogout.status === 401, "Customer session remained active after logout.");
+
+  console.log("DealHub HTTP integration tests passed: CSRF enforcement for admin/customer login, immediate admin role downgrade and deactivation, customer login/logout, last-unit concurrency, release, pallet receipt, verified dismantling lineage, reseller inquiry + manager SLA/assignment/history, retail known-defect inquiry, inquiry idempotency.");
 }
 main().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => {
   if (child) child.kill("SIGTERM");
