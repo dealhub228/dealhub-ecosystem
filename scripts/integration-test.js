@@ -140,6 +140,8 @@ async function main() {
   await prisma.user.update({ where: { id: user.id }, data: { active: false } });
   const inactiveAdmin = await request("/api/auth/me");
   assert(inactiveAdmin.status === 401, "An inactive administrator must lose access immediately.");
+  cookie = undefined;
+  csrfToken = undefined;
 
   const customerEmail = "customer-" + tag + "@example.invalid";
   const customerPassword = "CustomerOnly-" + crypto.randomUUID() + "-Aa9!";
