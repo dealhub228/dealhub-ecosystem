@@ -145,7 +145,8 @@ async function main() {
 
   const customerEmail = "customer-" + tag + "@example.invalid";
   const customerPassword = "CustomerOnly-" + crypto.randomUUID() + "-Aa9!";
-  await prisma.customer.create({ data: { email: customerEmail, name: "CI Customer", passwordHash: await bcrypt.hash(customerPassword, 10) } });
+  const customerPasswordHash = await bcrypt.hash(customerPassword, 10);
+  await prisma.customer.create({ data: { email: customerEmail, name: "CI Customer", passwordHash: customerPasswordHash } });
   const customerMissingCsrf = await fetch(base + "/api/customer/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: customerEmail, password: customerPassword }) });
   assert(customerMissingCsrf.status === 403, "Customer login must reject a request without a CSRF token.");
   const customerLogin = await request("/api/customer/login", "POST", { email: customerEmail, password: customerPassword });
@@ -173,7 +174,7 @@ async function main() {
   const takeoverAttempt = await request("/api/inquiries", "POST", { ...accountInquiry, requestToken: crypto.randomUUID() }, false);
   assert(takeoverAttempt.status === 409, "Unauthenticated inquiry must not attach to an existing password-protected customer account.");
   const customerAfterTakeoverAttempt = await prisma.customer.findUnique({ where: { email: customerEmail } });
-  assert(customerAfterTakeoverAttempt?.passwordHash === await bcrypt.hash(customerPassword, 10).then(async () => customerAfterTakeoverAttempt.passwordHash), "Existing customer password hash changed unexpectedly.");
+  assert(customerAfterTakeoverAttempt?.passwordHash === customerPasswordHash, "Existing customer password hash changed unexpectedly.");
 
   console.log("DealHub HTTP integration tests passed: CSRF enforcement for admin/customer login, immediate admin role downgrade and deactivation, customer login/logout, last-unit concurrency, release, pallet receipt, verified dismantling lineage, reseller inquiry + manager SLA/assignment/history, retail known-defect inquiry, inquiry idempotency.");
 }
