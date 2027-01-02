@@ -151,3 +151,10 @@ if (!server.includes('/api/admin/pallets/:productId/dismantle') ||
 if (!server.includes('SKU-"+pallet.product.code') || !server.includes('kind:"WRITE_OFF"')) {
   throw new Error("Pallet dismantling must retire the parent pallet and create traceable child SKUs.");
 }
+
+if (!server.includes("const publicRootFiles=new Set(") ||
+    !server.includes("decodeURIComponent(req.path)") ||
+    !server.includes("if(isHome||isApi||isAsset||isPublicFile||isAdminRoute||isProductRoute)return next()") ||
+    !server.includes('maxAge:production?"1d":0')) {
+  throw new Error("Static file allowlist, path validation or caching is missing.");
+}

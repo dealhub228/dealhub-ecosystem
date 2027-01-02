@@ -1,7 +1,17 @@
-const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];let me=null,products=[],warehouses=[];
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];let me=null,products=[],warehouses=[],csrfToken=null;
 const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 const fmt=n=>new Intl.NumberFormat("cs-CZ",{style:"currency",currency:"CZK",maximumFractionDigits:0}).format(n/100);
-async function api(url,o={}){const r=await fetch(url,{credentials:"same-origin",headers:{"Content-Type":"application/json",...(o.headers||{})},...o}),d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Ошибка запроса");return d}
+async function api(url,o={}){
+ const method=String(o.method||"GET").toUpperCase(),headers={"Content-Type":"application/json",...(o.headers||{})};
+ if(!["GET","HEAD","OPTIONS"].includes(method)){
+  if(!csrfToken){const c=await fetch("/api/auth/csrf",{credentials:"same-origin",cache:"no-store"}),v=await c.json().catch(()=>({}));if(!c.ok||!v.token)throw Error("Не удалось получить CSRF-токен");csrfToken=v.token}
+  headers["X-CSRF-Token"]=csrfToken;
+ }
+ const r=await fetch(url,{...o,credentials:"same-origin",headers,cache:"no-store"}),d=await r.json().catch(()=>({}));
+ if(!r.ok)throw Error(d.error||"Ошибка запроса");
+ if(url==="/api/auth/login")csrfToken=null;
+ return d;
+}
 function toast(v){const e=$("#toast");e.textContent=v;e.classList.add("show");setTimeout(()=>e.classList.remove("show"),2500)}
 function showTab(n){$$(".tab").forEach(x=>x.classList.toggle("active",x.id==="tab-"+n));$$(".side-link").forEach(x=>x.classList.toggle("active",x.dataset.tab===n));({overview:loadOverview,products:loadProducts,inventory:loadInventory,orders:loadOrders,customers:loadCustomers}[n]||(()=>{}))()}
 function showAdmin(){$("#loginView").hidden=true;$("#adminView").hidden=false;$("#userLabel").textContent=me.name+" · "+me.role;loadOverview();loadWarehouses()}
