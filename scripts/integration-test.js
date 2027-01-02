@@ -152,10 +152,28 @@ async function main() {
   assert(customerLogin.status === 200, "Customer login with a valid CSRF token failed.");
   const customerMe = await request("/api/customer/me");
   assert(customerMe.status === 200 && customerMe.data.customer.email === customerEmail, "Customer session was not established.");
+
+  const foreignCustomer = await prisma.customer.create({ data: { email: "foreign-" + tag + "@example.invalid", name: "Foreign CI Customer" } });
+  const foreignOrder = await prisma.order.create({ data: { number: "CI-" + tag + "-FOREIGN", customerId: foreignCustomer.id, status: "PENDING", currency: "CZK", totalMinor: 100 } });
+  ids.orders.push(foreignOrder.id);
+  const ownOrders = await request("/api/customer/orders");
+  assert(ownOrders.status === 200 && !ownOrders.data.items.some(item => item.number === foreignOrder.number), "Customer order history exposed another customer's order.");
+
+  const accountInquiry = { requestToken: crypto.randomUUID(), name: "CI Customer", email: customerEmail, contactMethod: "EMAIL", city: "Praha", items: [{ productId: sale.id, quantity: 1 }] };
+  const ownedInquiry = await request("/api/inquiries", "POST", accountInquiry);
+  assert(ownedInquiry.status === 201, "A logged-in customer could not submit an inquiry for their own account.");
+  const ownedOrder = await prisma.order.findUnique({ where: { number: ownedInquiry.data.number } });
+  assert(ownedOrder && ownedOrder.customerId === customerMe.data.customer.id, "Customer inquiry was not attached to the authenticated account.");
+  ids.orders.push(ownedOrder.id);
+
   const customerLogout = await request("/api/customer/logout", "POST", {});
   assert(customerLogout.status === 200, "Customer logout with CSRF protection failed.");
   const customerAfterLogout = await request("/api/customer/me");
   assert(customerAfterLogout.status === 401, "Customer session remained active after logout.");
+  const takeoverAttempt = await request("/api/inquiries", "POST", { ...accountInquiry, requestToken: crypto.randomUUID() }, false);
+  assert(takeoverAttempt.status === 409, "Unauthenticated inquiry must not attach to an existing password-protected customer account.");
+  const customerAfterTakeoverAttempt = await prisma.customer.findUnique({ where: { email: customerEmail } });
+  assert(customerAfterTakeoverAttempt?.passwordHash === await bcrypt.hash(customerPassword, 10).then(async () => customerAfterTakeoverAttempt.passwordHash), "Existing customer password hash changed unexpectedly.");
 
   console.log("DealHub HTTP integration tests passed: CSRF enforcement for admin/customer login, immediate admin role downgrade and deactivation, customer login/logout, last-unit concurrency, release, pallet receipt, verified dismantling lineage, reseller inquiry + manager SLA/assignment/history, retail known-defect inquiry, inquiry idempotency.");
 }
