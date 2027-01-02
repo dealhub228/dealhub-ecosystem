@@ -19,10 +19,28 @@ let child, cookie;
 const ids = { products: [], customers: [], users: [], warehouses: [], orders: [] };
 
 function assert(ok, message) { if (!ok) throw new Error(message); }
+let csrfToken;
+async function ensureCsrf() {
+  const response = await fetch(base + "/api/auth/csrf");
+  const data = await response.json();
+  const setCookie = response.headers.get("set-cookie");
+  if (setCookie) cookie = setCookie.split(";")[0];
+  assert(response.ok && data.token && cookie, "Could not establish CSRF session.");
+  csrfToken = data.token;
+}
 async function request(path, method = "GET", body, authenticated = true) {
   const headers = { "content-type": "application/json" };
+  const unsafe = !["GET", "HEAD", "OPTIONS"].includes(method);
+  const protectedRoute = path === "/api/auth/login" || path === "/api/auth/logout" || path.startsWith("/api/admin/") || path.startsWith("/api/customer/");
+  if (unsafe && protectedRoute) {
+    if (!csrfToken) await ensureCsrf();
+    headers["x-csrf-token"] = csrfToken;
+  }
   if (authenticated && cookie) headers.cookie = cookie;
   const response = await fetch(base + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  const setCookie = response.headers.get("set-cookie");
+  if (setCookie) cookie = setCookie.split(";")[0];
+  if (path === "/api/auth/login" || path === "/api/customer/login" || path === "/api/customer/register") csrfToken = undefined;
   return { status: response.status, data: await response.json() };
 }
 async function waitForServer() {
@@ -46,14 +64,10 @@ async function main() {
     const response=await fetch(base+path);
     assert(response.status===404,"Private project file was exposed at "+path);
   }
-  const login = await request("/api/auth/login", "POST", { email: user.email, password }, false);
-  assert(login.status === 200, "Admin login failed.");
-  cookie = child ? undefined : undefined;
-  // Fetch again to capture the session cookie from the login response.
-  const loginResponse = await fetch(base + "/api/auth/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: user.email, password }) });
-  assert(loginResponse.ok, "Admin session could not be established.");
-  cookie = loginResponse.headers.get("set-cookie")?.split(";")[0];
-  assert(cookie, "Session cookie missing.");
+  const missingCsrf = await fetch(base + "/api/auth/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: user.email, password }) });
+  assert(missingCsrf.status === 403, "Admin login must reject a request without a CSRF token.");
+  const login = await request("/api/auth/login", "POST", { email: user.email, password });
+  assert(login.status === 200 && cookie, "Admin login or session cookie capture failed.");
 
   const makeProduct = async (code, type, active = true) => {
     const p = await prisma.product.create({ data: { code: "CI-" + tag + "-" + code, type, title: code, category: "CI", condition: "A", active } });
