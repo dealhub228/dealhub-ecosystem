@@ -39,27 +39,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Detect lockfile
-        id: detect_lockfile
-        run: |
-          if [ -f package-lock.json ]; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "present=false" >> "$GITHUB_OUTPUT"; fi
-      - name: Install locked dependencies
-        if: steps.detect_lockfile.outputs.present == 'true'
-        run: npm ci
-      - name: Bootstrap semver-safe dependencies and lockfile
-        if: steps.detect_lockfile.outputs.present == 'false'
-        run: npm install --save-exact express-rate-limit@8.7.6 zod@4.6.7
-      - name: Verify reproducible lockfile install
-        if: steps.detect_lockfile.outputs.present == 'false'
-        run: npm ci
-      - name: Upload dependency patch preview
-        uses: actions/upload-artifact@v4
-        with:
-          name: dealhub-dependency-patch-preview
-          path: |
-            package.json
-            package-lock.json
-          if-no-files-found: error
+      - run: npm ci
       - name: Report dependency audit (non-blocking)
         run: |
           npm audit --json > /tmp/dealhub-npm-audit.json || true
@@ -77,40 +57,3 @@ jobs:
           DEALHUB_INTEGRATION_TESTS: "1"
           SESSION_SECRET: "ci-only-disposable-session-secret"
         run: node scripts/integration-test.js
-
-  commit_dependency_patch:
-    needs: validate
-    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 16 && github.event.pull_request.head.repo.full_name == github.repository }}
-    runs-on: ubuntu-latest
-    permissions:
-      actions: read
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          name: dealhub-dependency-patch-preview
-          path: /tmp/dealhub-deps
-      - name: Ensure PR head has not moved
-        env:
-          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
-        run: test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
-      - name: Commit semver-safe dependency updates and lockfile
-        env:
-          GH_TOKEN: ${{ github.token }}
-          HEAD_BRANCH: ${{ github.head_ref }}
-        run: |
-          cp /tmp/dealhub-deps/package.json package.json
-          cp /tmp/dealhub-deps/package-lock.json package-lock.json
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package.json package-lock.json
-          if git diff --cached --quiet; then
-            echo "Dependency files already match the generated preview."
-            exit 0
-          fi
-          git commit -m "Pin safe dependencies and add npm lockfile"
-          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" push origin "HEAD:$HEAD_BRANCH"
