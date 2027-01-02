@@ -5,8 +5,26 @@ const {PrismaClient}=require("@prisma/client"),{z}=require("zod"),crypto=require
 const app=express(),prisma=new PrismaClient(),pool=new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.PGSSLMODE==="require"?{rejectUnauthorized:false}:undefined});
 const production=process.env.NODE_ENV==="production";app.set("trust proxy",1);app.use(helmet({contentSecurityPolicy:false}));app.use(express.json({limit:"1mb"}));
 app.use(session({store:new PgSession({pool,createTableIfMissing:true,tableName:"user_sessions"}),name:"dealhub.sid",secret:process.env.SESSION_SECRET||(production?(()=>{throw Error("SESSION_SECRET required")})():"local-only-change-me"),resave:false,saveUninitialized:false,cookie:{httpOnly:true,secure:production,sameSite:"lax",maxAge:28800000}}));
-app.use((req,res,next)=>{if(["/server.js","/package.json","/package-lock.json"].includes(req.path)||req.path.startsWith("/prisma/")||req.path.startsWith("/.git/"))return res.sendStatus(404);next()});
-app.use(express.static(__dirname,{index:"index.html",dotfiles:"ignore"}));app.get("/admin",(q,s)=>s.sendFile(__dirname+"/admin.html"));
+// Serve only known public storefront entry points; never expose the project root.
+const publicRootFiles=new Set(["index.html","styles.css","app.js","admin.html","admin.css","admin.js","product.html","product-detail.js","product-detail.css"]);
+app.use((req,res,next)=>{
+ let pathname;
+ try{pathname=decodeURIComponent(req.path)}catch{return res.sendStatus(400)}
+ if(pathname.includes(String.fromCharCode(92)))return res.sendStatus(404);
+ const parts=pathname.split("/").filter(Boolean);
+ if(parts.some(part=>part==="."||part===".."))return res.sendStatus(404);
+ const first=parts[0]||"";
+ const isHome=parts.length===0;
+ const isApi=first==="api";
+ const isAsset=first==="assets";
+ const isPublicFile=parts.length===1&&publicRootFiles.has(first);
+ const isAdminRoute=parts.length===1&&first==="admin";
+ const isProductRoute=parts.length===2&&first==="p";
+ if(isHome||isApi||isAsset||isPublicFile||isAdminRoute||isProductRoute)return next();
+ return res.sendStatus(404);
+});
+app.use(express.static(__dirname,{index:"index.html",dotfiles:"ignore",maxAge:production?"1d":0,etag:true,lastModified:true}));
+app.get("/admin",(q,s)=>s.sendFile(__dirname+"/admin.html"));
 const limiter=rateLimit({windowMs:900000,limit:8,standardHeaders:true,legacyHeaders:false}),roles=["OWNER","ADMIN","WAREHOUSE"];
 const fail=(r,n,m)=>r.status(n).json({error:m}),wrap=f=>(q,s,n)=>Promise.resolve(f(q,s,n)).catch(n);
 const auth=(q,s,n)=>q.session.user?n():fail(s,401,"Требуется вход администратора");
