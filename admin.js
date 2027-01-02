@@ -1,4 +1,4 @@
-const $=s=>document.querySelector(s),$=s=>[...document.querySelectorAll(s)];let me=null,products=[],warehouses=[],csrfToken=null;
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];let me=null,products=[],warehouses=[],csrfToken=null;
 const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 const fmt=n=>new Intl.NumberFormat("cs-CZ",{style:"currency",currency:"CZK",maximumFractionDigits:0}).format(n/100);
 async function api(url,o={}){
